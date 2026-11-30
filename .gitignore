@@ -1,0 +1,16 @@
+# Maven 构建产物
+target/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 本地运行配置与数据（真实密码、日志、上传文件）
+.local/
+logs/
+*.log
+
+# 操作系统
+Thumbs.db
+.DS_Store
