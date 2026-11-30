@@ -1,0 +1,3 @@
+Instrument Portal Backend
+Application Version: ${instrument.version}
+Spring Boot Version: ${spring-boot.version}
