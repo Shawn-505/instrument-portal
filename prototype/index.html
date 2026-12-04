@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="XX仪表企业官网交互原型">
+  <title>XX仪表 · 官网原型</title>
+  <link rel="stylesheet" href="portal.css">
+  <script defer src="demo.js"></script>
+  <script defer src="portal.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="header" id="header"></header>
+  <main id="main" tabindex="-1"></main>
+  <footer class="footer" id="footer"></footer>
+  <button type="button" class="to-top" aria-label="回到顶部" hidden>↑</button>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" data-close aria-label="关闭">×</button></div>
+    <div id="dialog-body"></div>
+  </dialog>
+</body>
+</html>

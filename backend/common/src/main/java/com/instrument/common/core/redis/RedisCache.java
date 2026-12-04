@@ -11,6 +11,8 @@ import org.springframework.data.redis.core.BoundSetOperations;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,6 +24,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class RedisCache
 {
+    private static final RedisScript<Long> INCREMENT_WINDOW = RedisScript.of("""
+        local count = redis.call('INCR', KEYS[1])
+        if count == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end
+        return count
+        """, Long.class);
+
     @Autowired
     public RedisTemplate redisTemplate;
 
@@ -47,6 +55,17 @@ public class RedisCache
     public <T> void setCacheObject(final String key, final T value, final Integer timeout, final TimeUnit timeUnit)
     {
         redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
+    }
+
+    public <T> void updateCacheObject(final String key, final T value, final long timeout, final TimeUnit timeUnit)
+    {
+        redisTemplate.opsForValue().setIfPresent(key, value, timeout, timeUnit);
+    }
+
+    public long incrementWindow(String key, long seconds)
+    {
+        return (Long) redisTemplate.execute(INCREMENT_WINDOW, RedisSerializer.string(), null,
+            List.of(key), Long.toString(seconds));
     }
 
     /**

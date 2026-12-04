@@ -1,0 +1,29 @@
+.dialog-content { padding: 18px; }
+.dialog-photo { width: 100%; max-height: 68vh; object-fit: contain; }
+dialog + .backdrop { background: #071b2bc4; }
+.text-button { color: var(--link); border: 0; background: transparent; text-decoration: underline; }
+.captcha-image { max-width: 120px; height: 38px; object-fit: contain; }
+.company-section { min-height: 168px; }
+.company-section:nth-of-type(odd) { background: var(--paper); }
+.mobile-product { display: none; }
+.empty .button { margin-top: 12px; }
+.empty-map { min-height: 240px; }
+.list-controls form button, .utilities form button { width: auto; padding-inline: 8px; white-space: nowrap; }
+.detail-head .button, .split .button { margin-top: 16px; }
+.detail-cta { margin-bottom: 22px; }
+.site-footer .footer-grid { padding-bottom: 32px; }
+.admin-body dialog { width: min(760px, calc(100% - 24px)); }
+.admin-body .dialog-content { max-height: 75vh; overflow: auto; }
+.admin-body .form-wide { grid-column: 1 / -1; }
+.admin-body .filter-error { padding: 10px 16px; }
+.admin-body input[type="checkbox"] { accent-color: #214c6e; }
+.force-password { min-height: 100vh; }
+.force-password h1 { margin-bottom: 16px; font-size: 2rem; }
+.force-password .text-button { margin-top: 12px; }
+.login-alert { padding: 8px 18px; background: #e2f2eb; color: #175d42; }
+.hero { min-height: min(690px, calc(100vh - 76px)); min-height: min(690px, calc(100svh - 76px)); }
+@media (max-width: 767px) {
+  .hero { min-height: 520px; }
+  .mobile-product { display: block; }
+  .catalog-layout .category-panel.filter-open { display: block; }
+}

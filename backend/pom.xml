@@ -22,7 +22,6 @@
         <kaptcha.version>2.3.3</kaptcha.version>
         <pagehelper.boot.version>2.1.1</pagehelper.boot.version>
         <fastjson.version>2.0.66</fastjson.version>
-        <oshi.version>7.7.3</oshi.version>
         <commons.io.version>2.22.0</commons.io.version>
         <poi.version>6.0.0</poi.version>
         <jwt.version>0.13.0</jwt.version>
@@ -67,13 +66,6 @@
                 <groupId>org.mybatis.spring.boot</groupId>
                 <artifactId>mybatis-spring-boot-starter</artifactId>
                 <version>${mybatis-spring-boot.version}</version>
-            </dependency>
-
-            <!-- 获取系统信息 -->
-            <dependency>
-                <groupId>com.github.oshi</groupId>
-                <artifactId>oshi-core</artifactId>
-                <version>${oshi.version}</version>
             </dependency>
 
             <!-- spring-doc -->
@@ -158,6 +150,7 @@
 
     <modules>
         <module>admin</module>
+        <module>portal</module>
         <module>framework</module>
         <module>system</module>
         <module>common</module>

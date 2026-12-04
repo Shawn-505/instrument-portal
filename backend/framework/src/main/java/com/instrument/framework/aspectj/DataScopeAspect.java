@@ -79,7 +79,7 @@ public class DataScopeAspect
         for (SysRole role : user.getRoles())
         {
             String dataScope = role.getDataScope();
-            if (conditions.contains(dataScope) || StringUtils.equals(role.getStatus(), UserConstants.ROLE_DISABLE))
+            if (conditions.contains(dataScope) || !UserConstants.ROLE_NORMAL.equals(role.getStatus()))
             {
                 continue;
             }
@@ -124,6 +124,10 @@ public class DataScopeAspect
                     // 数据权限为仅本人且没有userAlias别名不查询任何数据
                     sqlString.append(StringUtils.format(" OR {}.{} = 0 ", deptAlias, deptField));
                 }
+            }
+            else
+            {
+                continue;
             }
             conditions.add(dataScope);
         }

@@ -1,0 +1,45 @@
+package com.instrument.portal.mapper;
+
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import com.instrument.portal.domain.PortalAsset;
+
+public interface AssetMapper
+{
+    @Insert("""
+        insert into portal_asset (object_key, purpose, mime_type, size_bytes, uploader_id,
+            create_by, create_time, update_time)
+        values (#{asset.objectKey}, #{asset.purpose}, #{asset.mimeType}, #{asset.sizeBytes}, #{asset.uploaderId},
+            #{operator}, utc_timestamp(6), utc_timestamp(6))
+        """)
+    void insert(@Param("asset") PortalAsset asset, @Param("operator") String operator);
+
+    @Select("select last_insert_id()")
+    long lastId();
+
+    @Select("""
+        select id, object_key, purpose, mime_type, size_bytes, uploader_id from portal_asset
+        where id = #{id} and state = 'READY' and del_flag = '0'
+        """)
+    PortalAsset find(@Param("id") long id);
+
+    @Select(CatalogSql.VISIBLE_CATEGORIES + """
+        select a.id, a.object_key, a.purpose, a.mime_type, a.size_bytes, a.uploader_id from portal_asset a
+        where a.id = #{id} and a.state = 'READY' and a.del_flag = '0'
+        and (
+            a.purpose = 'CATEGORY_COVER' and exists (
+                select 1 from portal_category c join visible_category v on v.id = c.id
+                where c.cover_asset_id = a.id
+            ) or a.purpose = 'PRODUCT_MAIN' and exists (
+                select 1 from portal_product p join visible_category v on v.id = p.category_id
+                where p.main_asset_id = a.id and p.status = 1 and p.del_flag = '0'
+            ) or a.purpose = 'PRODUCT_DETAIL' and exists (
+                select 1 from portal_product_image i join portal_product p on p.id = i.product_id
+                join visible_category v on v.id = p.category_id
+                where i.asset_id = a.id and i.del_flag = '0' and p.status = 1 and p.del_flag = '0'
+            )
+        )
+        """)
+    PortalAsset findPublic(@Param("id") long id);
+}

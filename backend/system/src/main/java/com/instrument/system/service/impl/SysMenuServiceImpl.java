@@ -18,7 +18,6 @@ import com.instrument.common.constant.Constants;
 import com.instrument.common.constant.UserConstants;
 import com.instrument.common.core.domain.TreeSelect;
 import com.instrument.common.core.domain.entity.SysMenu;
-import com.instrument.common.core.domain.entity.SysRole;
 import com.instrument.common.core.text.Convert;
 import com.instrument.common.exception.ServiceException;
 import com.instrument.common.utils.SecurityUtils;
@@ -26,7 +25,6 @@ import com.instrument.common.utils.StringUtils;
 import com.instrument.system.domain.vo.MetaVo;
 import com.instrument.system.domain.vo.RouterVo;
 import com.instrument.system.mapper.SysMenuMapper;
-import com.instrument.system.mapper.SysRoleMapper;
 import com.instrument.system.mapper.SysRoleMenuMapper;
 import com.instrument.system.service.ISysMenuService;
 
@@ -46,9 +44,6 @@ public class SysMenuServiceImpl implements ISysMenuService
 
     @Autowired
     private SysMenuMapper menuMapper;
-
-    @Autowired
-    private SysRoleMapper roleMapper;
 
     @Autowired
     private SysRoleMenuMapper roleMenuMapper;
@@ -160,8 +155,7 @@ public class SysMenuServiceImpl implements ISysMenuService
     @Override
     public List<Long> selectMenuListByRoleId(Long roleId)
     {
-        SysRole role = roleMapper.selectRoleById(roleId);
-        return menuMapper.selectMenuListByRoleId(roleId, role.isMenuCheckStrictly());
+        return menuMapper.selectMenuListByRoleId(roleId);
     }
 
     /**

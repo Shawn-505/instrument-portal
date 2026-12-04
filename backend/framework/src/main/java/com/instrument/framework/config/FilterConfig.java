@@ -10,7 +10,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.instrument.common.constant.Constants;
 import com.instrument.common.filter.RefererFilter;
-import com.instrument.common.filter.RepeatableFilter;
 import com.instrument.common.filter.XssFilter;
 import com.instrument.common.utils.StringUtils;
 
@@ -62,18 +61,6 @@ public class FilterConfig
         Map<String, String> initParameters = new HashMap<String, String>();
         initParameters.put("allowedDomains", allowedDomains);
         registration.setInitParameters(initParameters);
-        return registration;
-    }
-
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    @Bean
-    public FilterRegistrationBean someFilterRegistration()
-    {
-        FilterRegistrationBean registration = new FilterRegistrationBean();
-        registration.setFilter(new RepeatableFilter());
-        registration.addUrlPatterns("/*");
-        registration.setName("repeatableFilter");
-        registration.setOrder(FilterRegistrationBean.LOWEST_PRECEDENCE);
         return registration;
     }
 

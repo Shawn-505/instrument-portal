@@ -1,19 +1,10 @@
 package com.instrument.framework.security.handle;
 
-import java.io.IOException;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
-import com.alibaba.fastjson2.JSON;
+import org.springframework.stereotype.Component;
 import com.instrument.common.constant.Constants;
-import com.instrument.common.core.domain.AjaxResult;
 import com.instrument.common.core.domain.model.LoginUser;
 import com.instrument.common.utils.MessageUtils;
-import com.instrument.common.utils.ServletUtils;
 import com.instrument.common.utils.StringUtils;
 import com.instrument.framework.manager.AsyncManager;
 import com.instrument.framework.manager.factory.AsyncFactory;
@@ -24,22 +15,14 @@ import com.instrument.framework.web.service.TokenService;
  * 
  * @author instrument
  */
-@Configuration
-public class LogoutSuccessHandlerImpl implements LogoutSuccessHandler
+@Component
+public class LogoutSuccessHandlerImpl
 {
     @Autowired
     private TokenService tokenService;
 
-    /**
-     * 退出处理
-     * 
-     * @return
-     */
-    @Override
-    public void onLogoutSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
-            throws IOException, ServletException
+    public void revoke(LoginUser loginUser)
     {
-        LoginUser loginUser = tokenService.getLoginUser(request);
         if (StringUtils.isNotNull(loginUser))
         {
             String userName = loginUser.getUsername();
@@ -48,6 +31,5 @@ public class LogoutSuccessHandlerImpl implements LogoutSuccessHandler
             // 记录用户退出日志
             AsyncManager.me().execute(AsyncFactory.recordLogininfor(userName, Constants.LOGOUT, MessageUtils.message("user.logout.success")));
         }
-        ServletUtils.renderString(response, JSON.toJSONString(AjaxResult.success(MessageUtils.message("user.logout.success"))));
     }
 }

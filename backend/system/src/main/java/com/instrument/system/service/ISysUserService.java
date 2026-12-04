@@ -20,22 +20,6 @@ public interface ISysUserService
     public List<SysUser> selectUserList(SysUser user);
 
     /**
-     * 根据条件分页查询已分配用户角色列表
-     * 
-     * @param user 用户信息
-     * @return 用户信息集合信息
-     */
-    public List<SysUser> selectAllocatedList(SysUser user);
-
-    /**
-     * 根据条件分页查询未分配用户角色列表
-     * 
-     * @param user 用户信息
-     * @return 用户信息集合信息
-     */
-    public List<SysUser> selectUnallocatedList(SysUser user);
-
-    /**
      * 通过用户名查询用户
      * 
      * @param userName 用户名
@@ -58,14 +42,6 @@ public interface ISysUserService
      * @return 结果
      */
     public String selectUserRoleGroup(String userName);
-
-    /**
-     * 根据用户ID查询用户所属岗位组
-     * 
-     * @param userName 用户名
-     * @return 结果
-     */
-    public String selectUserPostGroup(String userName);
 
     /**
      * 校验用户名称是否唯一
@@ -112,14 +88,6 @@ public interface ISysUserService
      * @return 结果
      */
     public int insertUser(SysUser user);
-
-    /**
-     * 注册用户信息
-     * 
-     * @param user 用户信息
-     * @return 结果
-     */
-    public boolean registerUser(SysUser user);
 
     /**
      * 修改用户信息
@@ -189,6 +157,8 @@ public interface ISysUserService
      */
     public int resetUserPwd(Long userId, String password);
 
+    public int changePassword(Long userId, String password, long sessionVersion);
+
     /**
      * 通过用户ID删除用户
      * 
@@ -204,14 +174,4 @@ public interface ISysUserService
      * @return 结果
      */
     public int deleteUserByIds(Long[] userIds);
-
-    /**
-     * 导入用户数据
-     * 
-     * @param userList 用户数据列表
-     * @param isUpdateSupport 是否更新支持，如果已存在，则进行更新数据
-     * @param operName 操作用户
-     * @return 结果
-     */
-    public String importUser(List<SysUser> userList, Boolean isUpdateSupport, String operName);
 }

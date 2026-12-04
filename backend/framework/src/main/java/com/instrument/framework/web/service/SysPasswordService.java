@@ -1,6 +1,7 @@
 package com.instrument.framework.web.service;
 
 import java.util.concurrent.TimeUnit;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -36,9 +37,9 @@ public class SysPasswordService
      * @param username 用户名
      * @return 缓存键key
      */
-    private String getCacheKey(String username)
+    public static String passwordRetryKey(String username)
     {
-        return CacheConstants.PWD_ERR_CNT_KEY + username;
+        return CacheConstants.PWD_ERR_CNT_KEY + username.toLowerCase(Locale.ROOT);
     }
 
     public void validate(SysUser user)
@@ -47,7 +48,7 @@ public class SysPasswordService
         String username = usernamePasswordAuthenticationToken.getName();
         String password = usernamePasswordAuthenticationToken.getCredentials().toString();
 
-        Integer retryCount = redisCache.getCacheObject(getCacheKey(username));
+        Integer retryCount = redisCache.getCacheObject(passwordRetryKey(username));
 
         if (retryCount == null)
         {
@@ -62,7 +63,7 @@ public class SysPasswordService
         if (!matches(user, password))
         {
             retryCount = retryCount + 1;
-            redisCache.setCacheObject(getCacheKey(username), retryCount, lockTime, TimeUnit.MINUTES);
+            redisCache.setCacheObject(passwordRetryKey(username), retryCount, lockTime, TimeUnit.MINUTES);
             throw new UserPasswordNotMatchException();
         }
         else
@@ -78,9 +79,9 @@ public class SysPasswordService
 
     public void clearLoginRecordCache(String loginName)
     {
-        if (redisCache.hasKey(getCacheKey(loginName)))
+        if (redisCache.hasKey(passwordRetryKey(loginName)))
         {
-            redisCache.deleteObject(getCacheKey(loginName));
+            redisCache.deleteObject(passwordRetryKey(loginName));
         }
     }
 }

@@ -10,6 +10,8 @@ import com.instrument.common.core.domain.entity.SysRole;
  */
 public interface SysRoleMapper
 {
+    SysRole lockRole(Long roleId);
+
     /**
      * 根据条件分页查询角色数据
      * 

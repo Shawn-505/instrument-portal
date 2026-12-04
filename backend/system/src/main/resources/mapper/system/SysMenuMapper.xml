@@ -32,6 +32,29 @@
         select menu_id, menu_name, parent_id, order_num, path, component, `query`, route_name, is_frame, is_cache, menu_type, visible, status, ifnull(perms,'') as perms, icon, create_time 
 		from sys_menu
     </sql>
+
+    <sql id="activeMenuTree">
+        with recursive active_menu(menu_id) as (
+            select menu_id from sys_menu where parent_id = 0 and status = '0'
+            union all
+            select child.menu_id from sys_menu child join active_menu parent on parent.menu_id = child.parent_id
+            where child.status = '0'
+        )
+    </sql>
+
+    <select id="lockMenuTree" resultMap="SysMenuResult">
+        <include refid="selectMenuVo"/>
+        order by menu_id for update
+    </select>
+
+    <update id="writeMenuPosition">
+        update sys_menu set parent_id = #{parentId}, order_num = #{orderNum}, update_by = #{operator},
+            update_time = sysdate() where menu_id = #{menuId}
+    </update>
+
+    <delete id="deleteMenuGrants">
+        delete from sys_role_menu where menu_id = #{menuId}
+    </delete>
     
     <select id="selectMenuList" parameterType="SysMenu" resultMap="SysMenuResult">
 		<include refid="selectMenuVo"/>
@@ -50,8 +73,9 @@
 	</select>
 	
 	<select id="selectMenuTreeAll" resultMap="SysMenuResult">
+        <include refid="activeMenuTree"/>
 		select distinct m.menu_id, m.parent_id, m.menu_name, m.path, m.component, m.`query`, m.route_name, m.visible, m.status, ifnull(m.perms,'') as perms, m.is_frame, m.is_cache, m.menu_type, m.icon, m.order_num, m.create_time
-		from sys_menu m where m.menu_type in ('M', 'C') and m.status = 0
+        from sys_menu m join active_menu active on active.menu_id = m.menu_id where m.menu_type in ('M', 'C')
 		order by m.parent_id, m.order_num
 	</select>
 	
@@ -61,7 +85,7 @@
 		left join sys_role_menu rm on m.menu_id = rm.menu_id
 		left join sys_user_role ur on rm.role_id = ur.role_id
 		left join sys_role ro on ur.role_id = ro.role_id
-		where ur.user_id = #{params.userId}
+        where ur.user_id = #{params.userId} and ro.status = '0' and ro.del_flag = '0'
 		<if test="menuName != null and menuName != ''">
             AND m.menu_name like concat('%', #{menuName}, '%')
 		</if>
@@ -75,13 +99,14 @@
 	</select>
     
     <select id="selectMenuTreeByUserId" parameterType="Long" resultMap="SysMenuResult">
+        <include refid="activeMenuTree"/>
 		select distinct m.menu_id, m.parent_id, m.menu_name, m.path, m.component, m.`query`, m.route_name, m.visible, m.status, ifnull(m.perms,'') as perms, m.is_frame, m.is_cache, m.menu_type, m.icon, m.order_num, m.create_time
-		from sys_menu m
+        from sys_menu m join active_menu active on active.menu_id = m.menu_id
 			 left join sys_role_menu rm on m.menu_id = rm.menu_id
 			 left join sys_user_role ur on rm.role_id = ur.role_id
 			 left join sys_role ro on ur.role_id = ro.role_id
 			 left join sys_user u on ur.user_id = u.user_id
-		where u.user_id = #{userId} and m.menu_type in ('M', 'C') and m.status = 0  AND ro.status = 0
+        where u.user_id = #{userId} and m.menu_type in ('M', 'C') and ro.status = '0' and ro.del_flag = '0'
 		order by m.parent_id, m.order_num
 	</select>
 	
@@ -90,33 +115,25 @@
 		from sys_menu m
             left join sys_role_menu rm on m.menu_id = rm.menu_id
         where rm.role_id = #{roleId}
-            <if test="menuCheckStrictly">
-              and m.menu_id not in (select m.parent_id from sys_menu m inner join sys_role_menu rm on m.menu_id = rm.menu_id and rm.role_id = #{roleId})
-            </if>
 		order by m.parent_id, m.order_num
 	</select>
 	
-	<select id="selectMenuPerms" resultType="String">
-		select distinct m.perms
-		from sys_menu m
-			 left join sys_role_menu rm on m.menu_id = rm.menu_id
-			 left join sys_user_role ur on rm.role_id = ur.role_id
-	</select>
-
 	<select id="selectMenuPermsByUserId" parameterType="Long" resultType="String">
+        <include refid="activeMenuTree"/>
 		select distinct m.perms
-		from sys_menu m
+        from sys_menu m join active_menu active on active.menu_id = m.menu_id
 			 left join sys_role_menu rm on m.menu_id = rm.menu_id
 			 left join sys_user_role ur on rm.role_id = ur.role_id
 			 left join sys_role r on r.role_id = ur.role_id
-		where m.status = '0' and r.status = '0' and ur.user_id = #{userId}
+        where r.status = '0' and r.del_flag = '0' and ur.user_id = #{userId}
 	</select>
 	
 	<select id="selectMenuPermsByRoleId" parameterType="Long" resultType="String">
+        <include refid="activeMenuTree"/>
 		select distinct m.perms
-		from sys_menu m
+        from sys_menu m join active_menu active on active.menu_id = m.menu_id
 			 left join sys_role_menu rm on m.menu_id = rm.menu_id
-		where m.status = '0' and rm.role_id = #{roleId}
+        where rm.role_id = #{roleId}
 	</select>
 	
 	<select id="selectMenuById" parameterType="Long" resultMap="SysMenuResult">
@@ -162,7 +179,7 @@
 		where menu_id = #{menuId}
 	</update>
 
-	<insert id="insertMenu" parameterType="SysMenu">
+    <insert id="insertMenu" parameterType="SysMenu" useGeneratedKeys="true" keyProperty="menuId">
 		insert into sys_menu(
 		<if test="menuId != null and menuId != 0">menu_id,</if>
 		<if test="parentId != null and parentId != 0">parent_id,</if>
@@ -212,4 +229,4 @@
 	    delete from sys_menu where menu_id = #{menuId}
 	</delete>
 
-</mapper> 
+</mapper>

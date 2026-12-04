@@ -7,6 +7,8 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.alibaba.fastjson2.annotation.JSONField;
 import com.instrument.common.annotation.Excel;
 import com.instrument.common.annotation.Excel.ColumnType;
 import com.instrument.common.annotation.Excel.Type;
@@ -22,6 +24,32 @@ import com.instrument.common.xss.Xss;
  */
 public class SysUser extends BaseEntity
 {
+    private long sessionVersion;
+
+    private boolean mustChangePassword;
+
+    @JsonIgnore
+    public long getSessionVersion()
+    {
+        return sessionVersion;
+    }
+
+    public void setSessionVersion(long sessionVersion)
+    {
+        this.sessionVersion = sessionVersion;
+    }
+
+    @JsonIgnore
+    public boolean isMustChangePassword()
+    {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword)
+    {
+        this.mustChangePassword = mustChangePassword;
+    }
+
     private static final long serialVersionUID = 1L;
 
     /** 用户ID */
@@ -89,9 +117,6 @@ public class SysUser extends BaseEntity
 
     /** 角色组 */
     private Long[] roleIds;
-
-    /** 岗位组 */
-    private Long[] postIds;
 
     /** 角色ID */
     private Long roleId;
@@ -200,6 +225,7 @@ public class SysUser extends BaseEntity
     }
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @JSONField(serialize = false)
     public String getPassword()
     {
         return password;
@@ -288,16 +314,6 @@ public class SysUser extends BaseEntity
     public void setRoleIds(Long[] roleIds)
     {
         this.roleIds = roleIds;
-    }
-
-    public Long[] getPostIds()
-    {
-        return postIds;
-    }
-
-    public void setPostIds(Long[] postIds)
-    {
-        this.postIds = postIds;
     }
 
     public Long getRoleId()

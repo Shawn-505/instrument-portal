@@ -4,19 +4,22 @@ import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.stereotype.Component;
 import com.instrument.common.constant.CacheConstants;
 import com.instrument.common.constant.Constants;
 import com.instrument.common.constant.UserConstants;
 import com.instrument.common.core.domain.model.LoginUser;
 import com.instrument.common.core.redis.RedisCache;
-import com.instrument.common.exception.ServiceException;
 import com.instrument.common.exception.user.BlackListException;
 import com.instrument.common.exception.user.CaptchaException;
 import com.instrument.common.exception.user.CaptchaExpireException;
 import com.instrument.common.exception.user.UserNotExistsException;
+import com.instrument.common.exception.user.UserException;
 import com.instrument.common.exception.user.UserPasswordNotMatchException;
 import com.instrument.common.utils.DateUtils;
 import com.instrument.common.utils.MessageUtils;
@@ -60,7 +63,7 @@ public class SysLoginService
      * @param uuid 唯一标识
      * @return 结果
      */
-    public String login(String username, String password, String code, String uuid)
+    public Session loginSession(String username, String password, String code, String uuid)
     {
         // 验证码校验
         validateCaptcha(username, code, uuid);
@@ -75,28 +78,39 @@ public class SysLoginService
             // 该方法会去调用UserDetailsServiceImpl.loadUserByUsername
             authentication = authenticationManager.authenticate(authenticationToken);
         }
-        catch (Exception e)
+        catch (AuthenticationException e)
         {
-            if (e instanceof BadCredentialsException)
+            if (e instanceof InternalAuthenticationServiceException && e.getCause() instanceof UserException userFailure)
+            {
+                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, userFailure.getMessage()));
+                throw userFailure;
+            }
+            if (e instanceof InternalAuthenticationServiceException && e.getCause() instanceof DisabledException disabled)
+            {
+                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, disabled.getMessage()));
+                throw disabled;
+            }
+            if (e instanceof DisabledException)
+            {
+                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, e.getMessage()));
+                throw e;
+            }
+            if (e instanceof BadCredentialsException || !(e instanceof InternalAuthenticationServiceException))
             {
                 AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.password.not.match")));
                 throw new UserPasswordNotMatchException();
             }
-            else
-            {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, e.getMessage()));
-                throw new ServiceException(e.getMessage());
-            }
+            throw e;
         }
         finally
         {
             AuthenticationContextHolder.clearContext();
         }
-        AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_SUCCESS, MessageUtils.message("user.login.success")));
         LoginUser loginUser = (LoginUser) authentication.getPrincipal();
         recordLoginInfo(loginUser.getUserId());
-        // 生成token
-        return tokenService.createToken(loginUser);
+        String token = tokenService.createToken(loginUser);
+        AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_SUCCESS, MessageUtils.message("user.login.success")));
+        return new Session(token, loginUser.getUser().isMustChangePassword());
     }
 
     /**
@@ -107,20 +121,19 @@ public class SysLoginService
      * @param uuid 唯一标识
      * @return 结果
      */
-    public void validateCaptcha(String username, String code, String uuid)
+    private void validateCaptcha(String username, String code, String uuid)
     {
         boolean captchaEnabled = configService.selectCaptchaEnabled();
         if (captchaEnabled)
         {
             String verifyKey = CacheConstants.CAPTCHA_CODE_KEY + StringUtils.nvl(uuid, "");
             String captcha = redisCache.getCacheObject(verifyKey);
-            if (captcha == null)
+            if (captcha == null || !redisCache.deleteObject(verifyKey))
             {
                 AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire")));
                 throw new CaptchaExpireException();
             }
-            redisCache.deleteObject(verifyKey);
-            if (!code.equalsIgnoreCase(captcha))
+            if (!captcha.equalsIgnoreCase(code))
             {
                 AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.error")));
                 throw new CaptchaException();
@@ -133,7 +146,7 @@ public class SysLoginService
      * @param username 用户名
      * @param password 用户密码
      */
-    public void loginPreCheck(String username, String password)
+    private void loginPreCheck(String username, String password)
     {
         // 用户名或密码为空 错误
         if (StringUtils.isEmpty(username) || StringUtils.isEmpty(password))
@@ -150,7 +163,7 @@ public class SysLoginService
         }
         // 用户名不在指定范围内 错误
         if (username.length() < UserConstants.USERNAME_MIN_LENGTH
-                || username.length() > UserConstants.USERNAME_MAX_LENGTH)
+                || username.length() > 30)
         {
             AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.password.not.match")));
             throw new UserPasswordNotMatchException();
@@ -169,8 +182,12 @@ public class SysLoginService
      *
      * @param userId 用户ID
      */
-    public void recordLoginInfo(Long userId)
+    private void recordLoginInfo(Long userId)
     {
         userService.updateLoginInfo(userId, IpUtils.getIpAddr(), DateUtils.getNowDate());
+    }
+
+    public record Session(String token, boolean mustChangePassword)
+    {
     }
 }

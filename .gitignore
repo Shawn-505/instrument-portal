@@ -7,7 +7,9 @@ target/
 *.iml
 
 # 本地运行配置与数据（真实密码、日志、上传文件）
-.local/
+portal-objects/
+/uploads/
+/backend/admin/src/main/resources/application-dev.yml
 logs/
 *.log
 

@@ -3,6 +3,7 @@ package com.instrument.system.mapper;
 import java.util.Date;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import com.instrument.system.domain.vo.UserRoleRow;
 import com.instrument.common.core.domain.entity.SysUser;
 
 /**
@@ -19,22 +20,6 @@ public interface SysUserMapper
      * @return 用户信息集合信息
      */
     public List<SysUser> selectUserList(SysUser sysUser);
-
-    /**
-     * 根据条件分页查询已配用户角色列表
-     * 
-     * @param user 用户信息
-     * @return 用户信息集合信息
-     */
-    public List<SysUser> selectAllocatedList(SysUser user);
-
-    /**
-     * 根据条件分页查询未分配用户角色列表
-     * 
-     * @param user 用户信息
-     * @return 用户信息集合信息
-     */
-    public List<SysUser> selectUnallocatedList(SysUser user);
 
     /**
      * 通过用户名查询用户
@@ -104,6 +89,13 @@ public interface SysUserMapper
      * @return 结果
      */
     public int resetUserPwd(@Param("userId") Long userId, @Param("password") String password);
+
+    public int changePassword(@Param("userId") Long userId, @Param("password") String password,
+            @Param("sessionVersion") long sessionVersion);
+
+    public Long lockActiveUser(@Param("userId") long userId);
+
+    public List<UserRoleRow> selectUserRoles(@Param("ids") List<Long> ids);
 
     /**
      * 通过用户ID删除用户

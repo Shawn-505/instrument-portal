@@ -6,12 +6,17 @@ instrument:
   version: 3.9.2
   # 版权年份
   copyrightYear: 2026
-  # 文件路径 示例（ Windows配置D:/instrument/uploadPath，Linux配置 /home/instrument/uploadPath）
-  profile: D:/instrument/uploadPath
+  # 上传目录，相对于应用工作目录，也可指定绝对路径
+  profile: ${INSTRUMENT_UPLOAD_DIR:uploads}
   # 获取ip地址开关
   addressEnabled: false
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
+
+portal:
+  messages:
+    encryption-key: ${INSTRUMENT_MESSAGE_ENCRYPTION_KEY:}
+    lookup-key: ${INSTRUMENT_MESSAGE_LOOKUP_KEY:}
 
 # 开发环境配置
 server:
@@ -34,7 +39,8 @@ server:
 # 日志配置
 logging:
   level:
-    com.instrument: debug
+    com.instrument: info
+    com.instrument.portal.mapper.VisitorMessageMapper: info
     org.springframework: warn
 
 # 用户配置
@@ -93,8 +99,8 @@ spring:
 token:
   # 令牌自定义标识
   header: Authorization
-  # 令牌密钥
-  secret: abcdefghijklmnopqrstuvwxyz
+  # 由环境变量或本地配置提供令牌密钥
+  secret: ${INSTRUMENT_TOKEN_SECRET:}
   # 令牌有效期（默认30分钟）
   expireTime: 30
 
@@ -121,11 +127,6 @@ springdoc:
     enabled: true
     path: /swagger-ui.html
     tags-sorter: alpha
-  group-configs:
-    - group: 'default'
-      display-name: '测试模块'
-      paths-to-match: '/**'
-      packages-to-scan: com.instrument.web.controller.tool
 
 # 防盗链配置
 referer:

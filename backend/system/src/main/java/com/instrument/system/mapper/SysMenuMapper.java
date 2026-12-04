@@ -11,6 +11,13 @@ import com.instrument.common.core.domain.entity.SysMenu;
  */
 public interface SysMenuMapper
 {
+    public List<SysMenu> lockMenuTree();
+
+    public int writeMenuPosition(@Param("menuId") long menuId, @Param("parentId") long parentId,
+            @Param("orderNum") int orderNum, @Param("operator") String operator);
+
+    public int deleteMenuGrants(@Param("menuId") long menuId);
+
     /**
      * 查询系统菜单列表
      *
@@ -18,13 +25,6 @@ public interface SysMenuMapper
      * @return 菜单列表
      */
     public List<SysMenu> selectMenuList(SysMenu menu);
-
-    /**
-     * 根据用户所有权限
-     *
-     * @return 权限列表
-     */
-    public List<String> selectMenuPerms();
 
     /**
      * 根据用户查询系统菜单列表
@@ -69,10 +69,9 @@ public interface SysMenuMapper
      * 根据角色ID查询菜单树信息
      * 
      * @param roleId 角色ID
-     * @param menuCheckStrictly 菜单树选择项是否关联显示
      * @return 选中菜单列表
      */
-    public List<Long> selectMenuListByRoleId(@Param("roleId") Long roleId, @Param("menuCheckStrictly") boolean menuCheckStrictly);
+    public List<Long> selectMenuListByRoleId(@Param("roleId") Long roleId);
 
     /**
      * 根据菜单ID查询信息

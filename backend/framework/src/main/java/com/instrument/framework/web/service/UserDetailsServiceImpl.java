@@ -3,6 +3,7 @@ package com.instrument.framework.web.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -10,7 +11,6 @@ import org.springframework.stereotype.Service;
 import com.instrument.common.core.domain.entity.SysUser;
 import com.instrument.common.core.domain.model.LoginUser;
 import com.instrument.common.enums.UserStatus;
-import com.instrument.common.exception.ServiceException;
 import com.instrument.common.utils.MessageUtils;
 import com.instrument.common.utils.StringUtils;
 import com.instrument.system.service.ISysUserService;
@@ -41,17 +41,17 @@ public class UserDetailsServiceImpl implements UserDetailsService
         if (StringUtils.isNull(user))
         {
             log.info("登录用户：{} 不存在.", username);
-            throw new ServiceException(MessageUtils.message("user.not.exists"));
+            throw new UsernameNotFoundException(MessageUtils.message("user.not.exists"));
         }
         else if (UserStatus.DELETED.getCode().equals(user.getDelFlag()))
         {
             log.info("登录用户：{} 已被删除.", username);
-            throw new ServiceException(MessageUtils.message("user.password.delete"));
+            throw new UsernameNotFoundException(MessageUtils.message("user.password.delete"));
         }
         else if (UserStatus.DISABLE.getCode().equals(user.getStatus()))
         {
             log.info("登录用户：{} 已被停用.", username);
-            throw new ServiceException(MessageUtils.message("user.blocked"));
+            throw new DisabledException(MessageUtils.message("user.blocked"));
         }
 
         passwordService.validate(user);
