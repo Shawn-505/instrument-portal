@@ -34,10 +34,10 @@ class VisitorMessageServiceTest
         when(mapper.lockVersion(scope, 18)).thenReturn(null);
 
         ApiException error = assertThrows(ApiException.class, () -> service.handle(scope,
-            List.of(new VersionedId(17, 1), new VersionedId(18, 1)), 1, null, 2, "operator"));
+            List.of(new VersionedId(17, 1), new VersionedId(18, 1)), 1, null, "operator"));
 
         assertThat(error.getStatus()).isEqualTo(404);
-        verify(mapper, never()).handle(anyLong(), anyLong(), any(), any(), anyLong(), anyString());
+        verify(mapper, never()).handle(anyLong(), anyLong(), any(), any(), anyString());
     }
 
     @Test
@@ -48,10 +48,10 @@ class VisitorMessageServiceTest
         when(mapper.lockVersion(scope, 17)).thenReturn(3L);
 
         ApiException error = assertThrows(ApiException.class, () -> service.handle(scope,
-            List.of(new VersionedId(17, 2)), 1, null, 2, "operator"));
+            List.of(new VersionedId(17, 2)), 1, null, "operator"));
 
         assertThat(error.response().data()).containsEntry("reason", "STALE_VERSION").containsEntry("currentVersion", 3L);
-        verify(mapper, never()).handle(anyLong(), anyLong(), any(), any(), anyLong(), anyString());
+        verify(mapper, never()).handle(anyLong(), anyLong(), any(), any(), anyString());
     }
 
     @Test
@@ -97,7 +97,7 @@ class VisitorMessageServiceTest
         {
             service.submit(submission, "127.0.0.1");
             verify(mapper).insert(argThat(row -> Long.valueOf(7).equals(row.productId())
-                && "PRODUCT_DETAIL".equals(row.sourceType()) && java.util.Objects.equals(expected, row.productName())));
+                && "/products/7".equals(row.sourcePage()) && java.util.Objects.equals(expected, row.productName())));
         }
         finally
         {

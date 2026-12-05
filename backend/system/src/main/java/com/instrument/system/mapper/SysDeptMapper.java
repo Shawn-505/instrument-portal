@@ -35,4 +35,20 @@ public interface SysDeptMapper
      */
     public SysDept selectDeptById(Long deptId);
 
+    SysDept lockDept(@Param("id") Long id);
+
+    List<SysDept> lockDeptTree();
+
+    int insertDept(SysDept dept);
+
+    int updateDept(SysDept dept);
+
+    int updateDeptAncestors(SysDept dept);
+
+    int updateDeptStatus(SysDept dept);
+
+    boolean hasUsers(@Param("id") long id);
+
+    boolean hasRoleGrants(@Param("id") long id);
+
 }

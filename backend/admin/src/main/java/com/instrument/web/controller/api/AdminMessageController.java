@@ -97,7 +97,7 @@ public class AdminMessageController
     public ApiResponse<Map<String, Integer>> handle(@PathVariable String id, @Valid @RequestBody Handling request)
     {
         return affected(messages.handle(MessageQuery.scope(), List.of(new VersionedId(ApiIds.parse(id), request.version())),
-            request.status(), request.handleRemark(), SecurityUtils.getUserId(), SecurityUtils.getUsername()));
+            request.status(), request.handleRemark(), SecurityUtils.getUsername()));
     }
 
     @PostMapping("/batch-handle")
@@ -112,7 +112,7 @@ public class AdminMessageController
             targets.add(new VersionedId(ids.get(i), request.items().get(i).version()));
         }
         return affected(messages.handle(MessageQuery.scope(), targets, request.status(), request.handleRemark(),
-            SecurityUtils.getUserId(), SecurityUtils.getUsername()));
+            SecurityUtils.getUsername()));
     }
 
     @PostMapping("/batch-delete")
@@ -255,14 +255,14 @@ public class AdminMessageController
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Detail(String id, String guestName, String maskedPhone, String company, String productId, String productName,
         String contentSummary, int status, OffsetDateTime createTime, long version, String phone, String content,
-        String sourceType, String submitIp, String deptId, String handleRemark, String handleBy, String handleByName,
+        String sourceType, String sourcePage, String submitIp, String deptId, String handleRemark, String handleBy, String handleByName,
         OffsetDateTime handleTime, String privacyVersion)
     {
         static Detail from(VisitorMessage row, String phone, boolean contact)
         {
             return new Detail(Long.toString(row.id()), row.guestName(), row.maskedPhone(), row.company(),
                 stringId(row.productId()), row.productName(), summary(row.content()), row.status(), timestamp(row.createTime()),
-                row.version(), phone, row.content(), row.sourceType(), contact ? row.submitIp() : null,
+                row.version(), phone, row.content(), row.sourceType(), row.sourcePage(), contact ? row.submitIp() : null,
                 Long.toString(row.deptId()), row.handleRemark(), stringId(row.handleBy()), row.handleByName(),
                 timestamp(row.handleTime()), row.privacyVersion());
         }

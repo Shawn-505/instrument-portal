@@ -7,6 +7,7 @@ import AdminLogin from './AdminLogin.vue'
 import PasswordForm from './PasswordForm.vue'
 import AdminRecords from './AdminRecords.vue'
 import AdminTree from './AdminTree.vue'
+import AdminDepartments from './AdminDepartments.vue'
 import { account, can, logout, menus, refreshSession, signedIn } from './session'
 import { pages } from './pages'
 import '../styles/admin.css'
@@ -104,7 +105,8 @@ function passwordComplete() {
           <p v-if="actionError" role="alert" class="editor-error">{{ actionError }}</p>
           <template v-if="current">
             <h1>{{ current.title }}</h1>
-            <AdminTree v-if="current.page.tree" :key="current.path" :page="current.page" />
+            <AdminDepartments v-if="current.page.kind === 'departments'" />
+            <AdminTree v-else-if="current.page.tree" :key="current.path" :page="current.page" />
             <AdminRecords v-else :key="current.path" :page="current.page" />
           </template>
           <p v-else class="empty">{{ route.path === '/admin' ? '暂无可访问的菜单。' : '当前页面不可访问。' }}</p>

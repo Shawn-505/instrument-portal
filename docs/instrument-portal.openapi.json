@@ -2001,7 +2001,7 @@
         ],
         "operationId": "deleteProduct",
         "summary": "删除产品",
-        "description": "前端确认后调用，已上架产品须先下架。",
+        "description": "前端确认后调用，已上架产品须先下架。删除提交后清理失去最后一个有效引用的主图和详情图。仍被草稿、已上架或已下架产品引用的图片继续保留。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "catalog:product:remove"
@@ -2242,7 +2242,7 @@
         ],
         "operationId": "batchDeleteProducts",
         "summary": "批量删除产品",
-        "description": "只处理传入的产品 ID。所有记录通过权限与状态检查后一起提交。",
+        "description": "只处理传入的产品 ID。所有记录通过权限与状态检查后一起提交，再清理该批产品中失去最后一个有效引用的主图和详情图。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "catalog:product:remove"
@@ -6579,7 +6579,18 @@
           "500": {
             "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "assignable",
+            "in": "query",
+            "description": "为角色选择菜单时设为 true，排除超级管理员专用入口。",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ]
       }
     },
     "/api/admin/system/menu/{menuId}/position": {
@@ -6972,6 +6983,310 @@
           },
           "500": {
             "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept/tree": {
+      "get": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "getDeptManagementTree",
+        "summary": "查询部门管理树",
+        "description": "仅内置超级管理员可访问。包含启用和停用部门。",
+        "x-super-admin-only": true,
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DeptManagementNode"
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept": {
+      "post": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "createDept",
+        "summary": "新增部门",
+        "description": "仅内置超级管理员可访问。新部门默认启用，同一上级下部门名称须唯一。",
+        "x-super-admin-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptManagementSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept/{deptId}": {
+      "put": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "updateDept",
+        "summary": "编辑部门",
+        "description": "仅内置超级管理员可访问。可调整上级和排序，移动时同步更新下属部门的祖先路径。",
+        "x-super-admin-only": true,
+        "parameters": [
+          {
+            "name": "deptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptManagementSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Affected"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept/{deptId}/status": {
+      "put": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "changeDeptStatus",
+        "summary": "启用或停用部门",
+        "description": "仅内置超级管理员可访问。停用前检查启用下级、用户归属、角色授权和留言接收配置。",
+        "x-super-admin-only": true,
+        "parameters": [
+          {
+            "name": "deptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "integer",
+                    "enum": [
+                      0,
+                      1
+                    ],
+                    "description": "0 启用，1 停用"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Affected"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
@@ -8234,6 +8549,12 @@
               "PRODUCT_DETAIL"
             ]
           },
+          "sourcePage": {
+            "type": "string",
+            "description": "服务端记录的官网来源路径",
+            "maxLength": 200,
+            "example": "/contact"
+          },
           "submitIp": {
             "type": "string",
             "description": "提交 IP，仅授权人员可见",
@@ -8283,6 +8604,7 @@
           "content",
           "status",
           "sourceType",
+          "sourcePage",
           "createTime",
           "version"
         ]
@@ -9434,6 +9756,75 @@
           "parentId",
           "menuName",
           "menuType"
+        ]
+      },
+      "DeptManagementSave": {
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "上级部门 ID，0 表示无上级"
+          },
+          "deptName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "orderNum": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "parentId",
+          "deptName",
+          "orderNum"
+        ]
+      },
+      "DeptManagementNode": {
+        "type": "object",
+        "properties": {
+          "deptId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "parentId": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "上级部门 ID，0 表示无上级"
+          },
+          "deptName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "orderNum": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "0 启用，1 停用"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeptManagementNode"
+            }
+          }
+        },
+        "required": [
+          "deptId",
+          "parentId",
+          "deptName",
+          "orderNum",
+          "status",
+          "children"
         ]
       }
     },

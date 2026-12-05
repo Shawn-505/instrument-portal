@@ -12,7 +12,8 @@ import com.instrument.portal.domain.ProductImage;
 
 public interface ProductMapper
 {
-    String COLUMNS = "p.id, p.category_id, p.name, p.sub_title, p.main_asset_id, p.sort_num, p.status, "
+    String COLUMNS = "p.id, p.category_id, p.name, p.sub_title, "
+        + "(select a.id from portal_asset a where a.object_key = p.product_image) as main_asset_id, p.sort_num, p.status, "
         + "p.published_at, p.unpublished_at, p.remark, p.version, p.create_time, p.update_time";
 
     String FILTER = """
@@ -79,9 +80,10 @@ public interface ProductMapper
     boolean sameName(@Param("fields") ProductFields fields, @Param("excludeId") long excludeId);
 
     @Insert("""
-        insert into portal_product (category_id, name, sub_title, main_asset_id, sort_num, remark,
+        insert into portal_product (category_id, name, sub_title, product_image, sort_num, remark,
             create_by, create_time, update_time)
-        values (#{fields.categoryId}, #{fields.name}, #{fields.subTitle}, #{fields.mainAssetId}, #{fields.sortNum},
+        values (#{fields.categoryId}, #{fields.name}, #{fields.subTitle},
+            (select object_key from portal_asset where id = #{fields.mainAssetId}), #{fields.sortNum},
             #{fields.remark}, #{operator}, utc_timestamp(6), utc_timestamp(6))
         """)
     void insert(@Param("fields") ProductFields fields, @Param("operator") String operator);
@@ -91,7 +93,8 @@ public interface ProductMapper
 
     @Update("""
         update portal_product set category_id = #{fields.categoryId}, name = #{fields.name},
-            sub_title = #{fields.subTitle}, main_asset_id = #{fields.mainAssetId}, sort_num = #{fields.sortNum},
+            sub_title = #{fields.subTitle}, product_image = (select object_key from portal_asset where id = #{fields.mainAssetId}),
+            sort_num = #{fields.sortNum},
             remark = #{fields.remark}, version = version + 1, update_by = #{operator}, update_time = utc_timestamp(6)
         where id = #{id} and version = #{version} and del_flag = '0'
         """)

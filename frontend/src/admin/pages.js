@@ -10,6 +10,7 @@ const status = labels => ['status', '状态', statusOptions(labels)]
 export const pages = {
   'catalog/categories/index': { tree: 'category', permission: 'catalog:category:list' },
   'system/menu/index': { tree: 'menu', permission: 'system:menu:list' },
+  'system/dept/index': { kind: 'departments', permission: 'system:dept:list' },
   'catalog/products/index': {
     kind: 'products', path: '/catalog/products', id: 'id', prefix: 'catalog:product', permission: 'catalog:product:list',
     filters: [['name', '产品名称', null, 100], ['categoryId', '产品分类', 'categories'], status(productStates), ...dates],

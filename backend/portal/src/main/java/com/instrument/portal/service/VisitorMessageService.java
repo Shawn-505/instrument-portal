@@ -109,8 +109,9 @@ public class VisitorMessageService
             }
         });
         String masked = phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
+        String sourcePage = input.productId() == null ? "/contact" : "/products/" + input.productId();
         messages.insert(new MessageSubmission(guestName, privacy.encrypt(phone), phoneKey, masked, input.company(),
-            input.productId(), productName, input.productId() == null ? "CONTACT" : "PRODUCT_DETAIL",
+            input.productId(), productName, sourcePage,
             ip, original, privacyVersion, departmentId));
     }
 
@@ -166,7 +167,7 @@ public class VisitorMessageService
 
     @DataScope(deptAlias = "m")
     @Transactional
-    public int handle(MessageQuery query, List<VersionedId> ids, Integer status, String remark, long operatorId, String operator)
+    public int handle(MessageQuery query, List<VersionedId> ids, Integer status, String remark, String operator)
     {
         if (status == null && remark == null)
         {
@@ -183,7 +184,7 @@ public class VisitorMessageService
         }
         for (VersionedId item : sorted)
         {
-            if (messages.handle(item.id(), item.version(), status, remark, operatorId, operator) != 1)
+            if (messages.handle(item.id(), item.version(), status, remark, operator) != 1)
             {
                 throw stale(item.version());
             }

@@ -34,7 +34,7 @@ public class SysDeptServiceImpl implements ISysDeptService
      * @return 部门信息集合
      */
     @Override
-    @DataScope(deptAlias = "d")
+    @DataScope(deptAlias = "d", deptField = "id")
     public List<SysDept> selectDeptList(SysDept dept)
     {
         return deptMapper.selectDeptList(dept);
@@ -115,6 +115,12 @@ public class SysDeptServiceImpl implements ISysDeptService
     public SysDept selectDeptById(Long deptId)
     {
         return deptMapper.selectDeptById(deptId);
+    }
+
+    @Override
+    public SysDept lockDept(Long deptId)
+    {
+        return deptMapper.lockDept(deptId);
     }
 
     /**

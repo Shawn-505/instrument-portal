@@ -16,13 +16,13 @@ import com.instrument.common.exception.ApiException;
 import com.instrument.common.exception.ServiceException;
 import com.instrument.common.utils.PasswordPolicy;
 import com.instrument.common.utils.SecurityUtils;
-import com.instrument.system.service.ISysConfigService;
 import com.instrument.system.domain.vo.UserRoleRow;
 import com.instrument.system.mapper.SysUserMapper;
 import com.instrument.system.mapper.SysRoleMapper;
 import com.instrument.system.service.ISysDeptService;
 import com.instrument.system.service.ISysRoleService;
 import com.instrument.system.service.ISysUserService;
+import com.instrument.system.service.InitialPassword;
 
 @Service
 public class AdminUserService
@@ -32,17 +32,17 @@ public class AdminUserService
     private final ISysUserService users;
     private final ISysDeptService departments;
     private final ISysRoleService roles;
-    private final ISysConfigService config;
+    private final InitialPassword initialPassword;
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
 
     public AdminUserService(ISysUserService users, ISysDeptService departments, ISysRoleService roles,
-            ISysConfigService config, SysUserMapper userMapper, SysRoleMapper roleMapper)
+            InitialPassword initialPassword, SysUserMapper userMapper, SysRoleMapper roleMapper)
     {
         this.users = users;
         this.departments = departments;
         this.roles = roles;
-        this.config = config;
+        this.initialPassword = initialPassword;
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
     }
@@ -93,12 +93,7 @@ public class AdminUserService
     @Transactional
     public long importNew(SysUser input)
     {
-        String initialPassword = config.selectConfigByKey("sys.user.initPassword");
-        if (initialPassword == null || initialPassword.length() < 5 || initialPassword.length() > 20)
-        {
-            throw new ApiException(409, "CONFLICT", "系统初始密码配置无效");
-        }
-        input.setPassword(initialPassword);
+        input.setPassword(initialPassword.value());
         input.setMustChangePassword(true);
         return insert(input);
     }
@@ -218,7 +213,7 @@ public class AdminUserService
         {
             throw new ApiException(400, "BAD_REQUEST", "用户姓名须为 2–30 字");
         }
-        SysDept department = departments.selectDeptById(user.getDeptId());
+        SysDept department = departments.lockDept(user.getDeptId());
         if (department == null || !UserConstants.DEPT_NORMAL.equals(department.getStatus())
                 || UserStatus.DELETED.getCode().equals(department.getDelFlag()))
         {

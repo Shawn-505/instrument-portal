@@ -78,7 +78,7 @@ public class SysMenuServiceImpl implements ISysMenuService
         else
         {
             menu.getParams().put("userId", userId);
-            menuList = menuMapper.selectMenuListByUserId(menu);
+            menuList = menuMapper.selectMenuListByUserId(menu).stream().filter(node -> !node.requiresSuperAdmin()).toList();
         }
         return menuList;
     }
@@ -141,7 +141,7 @@ public class SysMenuServiceImpl implements ISysMenuService
         }
         else
         {
-            menus = menuMapper.selectMenuTreeByUserId(userId);
+            menus = menuMapper.selectMenuTreeByUserId(userId).stream().filter(node -> !node.requiresSuperAdmin()).toList();
         }
         return getChildPerms(menus, MENU_ROOT_ID);
     }
@@ -189,7 +189,7 @@ public class SysMenuServiceImpl implements ISysMenuService
                 router.setMeta(null);
                 List<RouterVo> childrenList = new ArrayList<RouterVo>();
                 RouterVo children = new RouterVo();
-                children.setPath(menu.getPath());
+                children.setPath(relativePath(menu.getPath()));
                 children.setComponent(menu.getComponent());
                 children.setName(getRouteName(menu.getRouteName(), menu.getPath()));
                 children.setMeta(new MetaVo(menu.getMenuName(), menu.getIcon(), StringUtils.equals("1", menu.getIsCache()), menu.getPath()));
@@ -466,7 +466,7 @@ public class SysMenuServiceImpl implements ISysMenuService
      */
     public String getRouteName(String name, String path)
     {
-        String routerName = StringUtils.isNotEmpty(name) ? name : path;
+        String routerName = StringUtils.isNotEmpty(name) ? name : relativePath(path);
         return StringUtils.capitalize(routerName);
     }
 
@@ -488,14 +488,23 @@ public class SysMenuServiceImpl implements ISysMenuService
         if (MENU_ROOT_ID == menu.getParentId().intValue() && UserConstants.TYPE_DIR.equals(menu.getMenuType())
                 && UserConstants.NO_FRAME.equals(menu.getIsFrame()))
         {
-            routerPath = "/" + menu.getPath();
+            routerPath = "/" + relativePath(menu.getPath());
         }
         // 非外链并且是一级目录（类型为菜单）
         else if (isMenuFrame(menu))
         {
             routerPath = "/";
         }
+        else if (menu.getParentId() != MENU_ROOT_ID)
+        {
+            routerPath = relativePath(routerPath);
+        }
         return routerPath;
+    }
+
+    private String relativePath(String path)
+    {
+        return StringUtils.startsWith(path, "/") ? path.substring(1) : path;
     }
 
     /**

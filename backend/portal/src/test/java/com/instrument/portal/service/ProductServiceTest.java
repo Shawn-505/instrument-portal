@@ -2,6 +2,7 @@ package com.instrument.portal.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +15,7 @@ import com.instrument.portal.domain.PortalAsset;
 import com.instrument.portal.domain.PortalAsset.Purpose;
 import com.instrument.portal.domain.Product;
 import com.instrument.portal.domain.ProductFields;
+import com.instrument.portal.domain.ProductImage;
 import com.instrument.portal.mapper.AssetMapper;
 import com.instrument.portal.mapper.CatalogRevisionMapper;
 import com.instrument.portal.mapper.CategoryMapper;
@@ -32,6 +34,8 @@ class ProductServiceTest
     private CategoryMapper categories;
     @Mock
     private AssetMapper assets;
+    @Mock
+    private PortalAssetService imageStorage;
     @Mock
     private CatalogRevisionMapper revision;
     @InjectMocks
@@ -91,6 +95,27 @@ class ProductServiceTest
         assertThat(error.response().data()).containsEntry("reason", "INVALID_PRODUCT_STATUS");
         verify(products, never()).delete(anyLong(), anyString());
         verify(products, never()).clearImages(anyLong(), anyString());
+        verifyNoInteractions(imageStorage);
+    }
+
+    @Test
+    void batchDeleteChecksDistinctImageCandidatesAfterRemovingAllSelectedProducts()
+    {
+        List<Long> productIds = List.of(11L, 12L);
+        when(products.find(11L)).thenReturn(product(11, 0, 1));
+        when(products.find(12L)).thenReturn(product(12, 2, 1));
+        when(products.images(productIds)).thenReturn(List.of(new ProductImage(11, 26), new ProductImage(12, 26),
+            new ProductImage(12, 27)));
+
+        assertThat(service.delete(productIds, "operator")).isEqualTo(2);
+
+        var order = inOrder(products, imageStorage);
+        order.verify(products).images(productIds);
+        order.verify(products).clearImages(11, "operator");
+        order.verify(products).delete(11, "operator");
+        order.verify(products).clearImages(12, "operator");
+        order.verify(products).delete(12, "operator");
+        order.verify(imageStorage).queueUnreferencedProductImages(Set.of(25L, 26L, 27L), "operator");
     }
 
     @Test

@@ -172,7 +172,8 @@ public class AdminRoleController
     {
         long id = ApiIds.parse(roleId);
         management.find(id);
-        var nodes = menus.buildMenuTreeSelect(menus.selectMenuList(SecurityUtils.getUserId()));
+        var nodes = menus.buildMenuTreeSelect(menus.selectMenuList(SecurityUtils.getUserId()).stream()
+            .filter(node -> !node.requiresSuperAdmin()).toList());
         return ApiResponse.ok(Map.of("checkedKeys", strings(menus.selectMenuListByRoleId(id)),
             "menus", nodes.stream().map(SelectNode::from).toList()));
     }

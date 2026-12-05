@@ -75,7 +75,7 @@ const { pending, error, load } = useLoad(() => action, async () => {
       options.value = menuOptions(menus.data.menus)
       departments.value = treeOptions(depts.data.depts)
     } else {
-      if (can('system:menu:list')) options.value = menuOptions((await adminApi('/system/menu/treeselect')).data)
+      if (can('system:menu:list')) options.value = menuOptions((await adminApi('/system/menu/treeselect?assignable=true')).data)
       departments.value = props.departments
     }
   } else if (action === 'handle') draft.value = { status: 1, handleRemark: '' }
@@ -126,7 +126,7 @@ const fields = computed(() => {
 const detailFields = computed(() => {
   if (kind === 'messages') return [
     ['guestName', '姓名'], ['maskedPhone', '联系电话'], ...(draft.value.phone ? [['phone', '完整电话']] : []), ['company', '公司名称'],
-    ['productName', '咨询产品'], ['content', '留言内容'], ['status', '状态'], ['sourceType', '来源'],
+    ['productName', '咨询产品'], ['content', '留言内容'], ['status', '状态'], ['sourceType', '来源'], ['sourcePage', '来源页面'],
     ...(draft.value.submitIp ? [['submitIp', '提交 IP']] : []),
     ['createTime', '提交时间'], ['handleByName', '处理人'], ['handleTime', '处理时间'], ['handleRemark', '处理备注'],
   ]

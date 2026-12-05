@@ -11,7 +11,7 @@ instrument:
   # 获取ip地址开关
   addressEnabled: false
   # 验证码类型 math 数字计算 char 字符验证
-  captchaType: math
+  captchaType: char
 
 portal:
   messages:
@@ -46,6 +46,8 @@ logging:
 # 用户配置
 user:
   password:
+    # 管理员重置密码和批量导入新用户使用的初始密码，留空时使用 123456
+    initial-password: ${INSTRUMENT_INITIAL_PASSWORD:}
     # 密码最大错误次数
     maxRetryCount: 5
     # 密码锁定时间（默认10分钟）
@@ -140,6 +142,6 @@ xss:
   # 过滤开关
   enabled: true
   # 排除链接（多个用逗号分隔）
-  excludes: /system/notice
+  excludes: ""
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*

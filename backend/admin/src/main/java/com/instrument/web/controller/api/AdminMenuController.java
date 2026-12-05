@@ -70,9 +70,14 @@ public class AdminMenuController
 
     @GetMapping("/treeselect")
     @PreAuthorize("@ss.hasPermi('system:menu:list')")
-    public ApiResponse<List<SelectNode>> tree()
+    public ApiResponse<List<SelectNode>> tree(@RequestParam(defaultValue = "false") boolean assignable)
     {
-        return ApiResponse.ok(menus.buildMenuTreeSelect(menus.selectMenuList(SecurityUtils.getUserId())).stream()
+        List<SysMenu> nodes = menus.selectMenuList(SecurityUtils.getUserId());
+        if (assignable)
+        {
+            nodes = nodes.stream().filter(node -> !node.requiresSuperAdmin()).toList();
+        }
+        return ApiResponse.ok(menus.buildMenuTreeSelect(nodes).stream()
             .map(SelectNode::from).toList());
     }
 

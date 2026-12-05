@@ -60,9 +60,11 @@ import com.instrument.system.service.ISysDictTypeService;
 import com.instrument.system.service.ISysMenuService;
 import com.instrument.system.service.ISysRoleService;
 import com.instrument.system.service.ISysUserService;
+import com.instrument.system.service.InitialPassword;
 import com.instrument.system.service.impl.AdminUserService;
 import com.instrument.system.service.impl.AdminRoleService;
 import com.instrument.system.service.impl.AdminMenuService;
+import com.instrument.system.service.impl.AdminDeptService;
 import com.instrument.web.controller.common.CaptchaController;
 import com.instrument.web.controller.api.AdminSessionController;
 import com.instrument.web.controller.api.AdminUserController;
@@ -70,6 +72,7 @@ import com.instrument.web.controller.api.AdminUserSpreadsheet;
 import com.instrument.web.controller.api.AdminAvatarController;
 import com.instrument.web.controller.api.AdminRoleController;
 import com.instrument.web.controller.api.AdminMenuController;
+import com.instrument.web.controller.api.AdminDeptController;
 import com.instrument.web.controller.api.CatalogCategoryController;
 import com.instrument.web.controller.api.PortalAssetController;
 import com.instrument.web.controller.api.CatalogProductController;
@@ -93,11 +96,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = { CaptchaController.class,
     AdminSessionController.class, AdminUserController.class, AdminAvatarController.class, AdminRoleController.class,
-    AdminMenuController.class, CatalogCategoryController.class, PortalAssetController.class, CatalogProductController.class,
+    AdminMenuController.class, AdminDeptController.class, CatalogCategoryController.class, PortalAssetController.class, CatalogProductController.class,
     PublicMessageController.class, AdminMessageController.class, AdminLookupController.class })
 @Import({ SecurityConfig.class, JwtAuthenticationTokenFilter.class,
     AuthenticationEntryPointImpl.class, LogoutSuccessHandlerImpl.class, PermissionService.class,
-    AccountPasswordService.class, AdminUserService.class, AdminUserSpreadsheet.class,
+    AccountPasswordService.class, AdminUserService.class, AdminUserSpreadsheet.class, InitialPassword.class,
     AdminRoleService.class, AdminMenuService.class, CatalogReadCache.class })
 class AdminApiBaselineTest
 {
@@ -146,6 +149,8 @@ class AdminApiBaselineTest
     private ISysRoleService roles;
     @MockitoBean
     private ISysDeptService departments;
+    @MockitoBean
+    private AdminDeptService departmentManagement;
     @MockitoBean
     private ISysDictTypeService dictionaries;
     @MockitoBean
@@ -355,7 +360,7 @@ class AdminApiBaselineTest
         authenticate(Set.of("system:user:add"));
         SysDept department = new SysDept();
         department.setStatus("0");
-        when(departments.selectDeptById(110L)).thenReturn(department);
+        when(departments.lockDept(110L)).thenReturn(department);
         SysRole role = new SysRole(2L);
         role.setStatus("1");
         when(roleMapper.lockRole(2L)).thenReturn(role);
@@ -378,7 +383,7 @@ class AdminApiBaselineTest
         authenticate(Set.of("system:user:add"));
         SysDept department = new SysDept();
         department.setStatus("0");
-        when(departments.selectDeptById(110L)).thenReturn(department);
+        when(departments.lockDept(110L)).thenReturn(department);
         SysRole role = new SysRole(2L);
         role.setStatus("0");
         when(roleMapper.lockRole(2L)).thenReturn(role);
@@ -685,6 +690,30 @@ class AdminApiBaselineTest
             .andExpect(jsonPath("$.data.reason").value("FORBIDDEN"));
 
         verify(users, never()).selectUserList(any());
+    }
+
+    @Test
+    @DisplayName("部门管理接口拒绝拥有部门菜单权限的普通账号")
+    void departmentManagementRequiresBuiltInAdministrator() throws Exception
+    {
+        authenticate(Set.of("system:dept:list", "system:dept:add", "system:dept:edit"));
+        String path = "/api/admin/system/dept";
+        String department = """
+            {"parentId":"0","deptName":"测试部门","orderNum":0}
+            """;
+
+        mvc.perform(get(path + "/tree").header("Authorization", "Bearer session-token"))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(path).header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isForbidden());
+        mvc.perform(put(path + "/110").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isForbidden());
+        mvc.perform(put(path + "/110/status").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":1}"))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(departmentManagement);
     }
 
     @Test

@@ -98,12 +98,12 @@ const deptTree = (await api(rolePath + '/deptTree/' + roleId, 'GET', undefined, 
 assert.ok(deptTree.depts.length)
 const menuTree = (await api(menuPath + '/roleMenuTreeselect/' + roleId, 'GET', undefined, token)).data
 assert.ok(menuTree.menus.length)
-await api(rolePath + '/dataScope', 'PUT', { roleId, dataScope: 2, deptIds: ['103'] }, token)
+await api(rolePath + '/dataScope', 'PUT', { roleId, dataScope: 2, deptIds: ['3'] }, token)
 assert.equal((await api(rolePath + '/' + roleId, 'GET', undefined, token)).data.dataScope, 2)
 
 const username = 'ui_' + nonce
 const userId = idOf(await api(userPath, 'POST', {
-  userName: username, nickName: '联调用户 ' + nonce, password: 'Initial9!' + nonce, deptId: '103',
+  userName: username, nickName: '联调用户 ' + nonce, password: 'Initial9!' + nonce, deptId: '3',
   roleIds: [roleId], sex: 2, status: 0, email: 'ui_' + nonce + '@example.com',
 }, token))
 const user = (await api(userPath + '/' + userId, 'GET', undefined, token)).data
