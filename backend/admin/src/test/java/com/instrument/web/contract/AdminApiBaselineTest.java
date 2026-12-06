@@ -3,6 +3,7 @@ package com.instrument.web.contract;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -82,6 +83,7 @@ import com.instrument.web.controller.api.AdminMessageController;
 import com.instrument.web.controller.api.AdminLookupController;
 import com.instrument.portal.service.MessageGate;
 import com.instrument.portal.service.VisitorMessageService;
+import com.instrument.portal.domain.VisitorMessage;
 import com.instrument.portal.mapper.CatalogRevisionMapper;
 import com.instrument.portal.service.CategoryService;
 import com.instrument.portal.service.PortalAssetService;
@@ -584,10 +586,58 @@ class AdminApiBaselineTest
     {
         mvc.perform(post("/api/public/messages").contentType(MediaType.APPLICATION_JSON).content("""
             {"guestName":"测试访客","phone":"021-55550123","content":"请提供压力变送器的规格和报价。",
-             "captchaId":"fixture","captchaCode":"A1B2C","privacyAccepted":false,"privacyVersion":"fixture-v1"}
+             "captchaId":"fixture","captchaCode":"A1B2C","privacyAccepted":false}
             """))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.data.reason").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("VIS-01 留言详情仅向有联系方式权限的用户返回完整号码")
+    void messageDetailStillMasksContact() throws Exception
+    {
+        authenticate(Set.of("visitor:message:query"));
+        var message = new VisitorMessage(17, "测试访客", "ciphertext", "021****0123", null, null, null,
+            "/contact", "127.0.0.1", "请提供产品规格和报价。", 0, null, null, null,
+            null, LocalDateTime.of(2026, 12, 6, 12, 0));
+        when(visitorMessages.detail(17)).thenReturn(message);
+
+        mvc.perform(get("/api/admin/visitor/messages/17").header("Authorization", "Bearer session-token"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value("17"))
+            .andExpect(jsonPath("$.data.deptId").doesNotExist())
+            .andExpect(jsonPath("$.data.version").doesNotExist())
+            .andExpect(jsonPath("$.data.privacyVersion").doesNotExist())
+            .andExpect(jsonPath("$.data.maskedPhone").value("021****0123"))
+            .andExpect(jsonPath("$.data.phone").doesNotExist())
+            .andExpect(jsonPath("$.data.submitIp").doesNotExist());
+
+        verify(visitorMessages, never()).revealPhone(any());
+    }
+
+    @Test
+    void publicSubmissionAcceptsConsentWithoutPrivacyVersion() throws Exception
+    {
+        mvc.perform(post("/api/public/messages").contentType(MediaType.APPLICATION_JSON).content("""
+            {"guestName":"测试访客","phone":"021-55550123","content":"请提供压力变送器的规格和报价。",
+             "captchaId":"fixture","captchaCode":"A1B2C","privacyAccepted":true}
+            """))
+            .andExpect(status().isOk());
+        verify(visitorMessages).submit(any(VisitorMessageService.Submission.class), eq("127.0.0.1"));
+    }
+
+    @Test
+    void messageHandlingAcceptsIdsWithoutVersions() throws Exception
+    {
+        authenticate(Set.of("visitor:message:handle"));
+        when(visitorMessages.handle(List.of(17L, 18L), 1, null, "operator_test")).thenReturn(2);
+
+        mvc.perform(post("/api/admin/visitor/messages/batch-handle").header("Authorization", "Bearer session-token")
+            .contentType(MediaType.APPLICATION_JSON).content("""
+                {"items":[{"id":"17"},{"id":"18"}],"status":1}
+                """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.affected").value(2));
     }
 
     @Test

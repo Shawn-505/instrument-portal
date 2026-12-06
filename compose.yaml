@@ -20,7 +20,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - type: bind
-        source: ./instrument_portal_init.sql
+        source: ./backend/sql/instrument_portal_init.sql
         target: /docker-entrypoint-initdb.d/001-schema.sql
         read_only: true
         bind:
@@ -76,8 +76,6 @@ services:
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
       APP_JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}"
       INSTRUMENT_INITIAL_PASSWORD: "${INSTRUMENT_INITIAL_PASSWORD:-}"
-      APP_MESSAGE_DEPARTMENT_ID: "${MESSAGE_DEPARTMENT_ID:-3}"
-      APP_MESSAGE_PRIVACY_VERSION: "${MESSAGE_PRIVACY_VERSION:-2026-11-v1}"
       APP_MESSAGE_ENCRYPTION_KEY: "${MESSAGE_ENCRYPTION_KEY:?set MESSAGE_ENCRYPTION_KEY}"
       APP_MESSAGE_LOOKUP_KEY: "${MESSAGE_LOOKUP_KEY:?set MESSAGE_LOOKUP_KEY}"
       INSTRUMENT_LOG_DIR: /home/instrument/logs

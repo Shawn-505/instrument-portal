@@ -195,8 +195,8 @@ async function save() {
       await adminApi(path + '/dataScope', { method: 'PUT', body: { roleId: id, dataScope: draft.value.dataScope, deptIds: draft.value.deptIds } })
     } else if (action === 'handle') {
       const { status, handleRemark } = draft.value
-      if (ids.length === 1) await adminApi(recordPath + '/handling', { method: 'PUT', body: { status, handleRemark, version: row.version } })
-      else await adminApi(path + '/batch-handle', { method: 'POST', body: { status, handleRemark, items: props.rows.map(item => ({ id: item.id, version: item.version })) } })
+      if (ids.length === 1) await adminApi(recordPath + '/handling', { method: 'PUT', body: { status, handleRemark } })
+      else await adminApi(path + '/batch-handle', { method: 'POST', body: { status, handleRemark, items: ids.map(id => ({ id })) } })
     } else if (action === 'import') {
       if (!file.value) throw new Error('请选择导入文件。')
       const body = new FormData()

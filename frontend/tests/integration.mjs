@@ -141,7 +141,7 @@ assert.ok(captcha.imageDataUrl.startsWith('data:image/png;base64,'))
 const messagePath = adminPrefix + '/visitor/messages'
 const message = { guestName: '联调访客 ' + tag, phone: '139' + String(parseInt(tag,16)).padStart(8,'0'), company: '联调测试', productName, productId,
   content: '这是一条用于验收产品咨询流转的联调测试留言。', captchaId: captcha.captchaId,
-  captchaCode: await redisAnswer('portal_msg:{visitor}:captcha:' + captcha.captchaId), privacyAccepted: true, privacyVersion: captcha.privacyVersion }
+  captchaCode: await redisAnswer('portal_msg:{visitor}:captcha:' + captcha.captchaId), privacyAccepted: true }
 await api(portal + '/messages', 'POST', message)
 const messages = await api(messagePath + '?guestName=' + encodeURIComponent(message.guestName), 'GET', undefined, token)
 assert.equal(messages.total, 1)
@@ -151,7 +151,7 @@ assert.equal(row.productId, productId)
 const messageDetail = (await api(messagePath + '/' + row.id, 'GET', undefined, token)).data
 assert.equal(messageDetail.phone, message.phone)
 assert.equal(messageDetail.sourceType, 'PRODUCT_DETAIL')
-await api(messagePath + '/' + row.id + '/handling', 'PUT', { status: 1, handleRemark: '联调已处理', version: row.version }, token)
+await api(messagePath + '/' + row.id + '/handling', 'PUT', { status: 1, handleRemark: '联调已处理' }, token)
 assert.equal((await api(messagePath + '/' + row.id, 'GET', undefined, token)).data.status, 1)
 const file = await api(messagePath + '/export', 'POST', { guestName: message.guestName }, token)
 assert.ok(file.headers.get('content-type').includes('spreadsheetml'))

@@ -7,11 +7,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.instrument.common.exception.ApiException;
-import com.instrument.portal.domain.MessageQuery;
 import com.instrument.portal.domain.Product;
 import com.instrument.portal.mapper.VisitorMessageMapper;
 import com.instrument.portal.service.ProductService.ProductDetails;
-import com.instrument.portal.service.VisitorMessageService.VersionedId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -23,57 +21,45 @@ class VisitorMessageServiceTest
     private final MessageGate gate = mock(MessageGate.class);
     private final MessagePrivacy privacy = mock(MessagePrivacy.class);
     private final ProductService products = mock(ProductService.class);
-    private final VisitorMessageService service = new VisitorMessageService(mapper, products, privacy, gate, 103, "v1", "");
+    private final VisitorMessageService service = new VisitorMessageService(mapper, products, privacy, gate, "");
 
     @Test
-    @DisplayName("VIS-03 越界 ID 造成整批操作失败")
-    void mixedScopeBatchCannotWriteAnyRows()
+    @DisplayName("VIS-03 不存在的留言 ID 造成整批操作失败")
+    void batchWithMissingMessageCannotWriteAnyRows()
     {
-        MessageQuery scope = MessageQuery.scope();
-        when(mapper.lockVersion(scope, 17)).thenReturn(1L);
-        when(mapper.lockVersion(scope, 18)).thenReturn(null);
+        when(mapper.lockMessage(17)).thenReturn(17L);
+        when(mapper.lockMessage(18)).thenReturn(null);
 
-        ApiException error = assertThrows(ApiException.class, () -> service.handle(scope,
-            List.of(new VersionedId(17, 1), new VersionedId(18, 1)), 1, null, "operator"));
+        ApiException error = assertThrows(ApiException.class, () -> service.handle(
+            List.of(17L, 18L), 1, null, "operator"));
 
         assertThat(error.getStatus()).isEqualTo(404);
-        verify(mapper, never()).handle(anyLong(), anyLong(), any(), any(), anyString());
+        verify(mapper, never()).handle(anyLong(), any(), any(), anyString());
     }
 
     @Test
-    @DisplayName("VIS-04 返回当前版本以处理并发冲突")
-    void staleVersionDoesNotChangeMessage()
+    @DisplayName("VIS-04 批量处理先按 ID 顺序锁定留言再更新")
+    void batchHandlingLocksAllMessagesBeforeUpdating()
     {
-        MessageQuery scope = MessageQuery.scope();
-        when(mapper.lockVersion(scope, 17)).thenReturn(3L);
+        when(mapper.lockMessage(17)).thenReturn(17L);
+        when(mapper.lockMessage(18)).thenReturn(18L);
 
-        ApiException error = assertThrows(ApiException.class, () -> service.handle(scope,
-            List.of(new VersionedId(17, 2)), 1, null, "operator"));
+        assertThat(service.handle(List.of(18L, 17L), 1, null, "operator")).isEqualTo(2);
 
-        assertThat(error.response().data()).containsEntry("reason", "STALE_VERSION").containsEntry("currentVersion", 3L);
-        verify(mapper, never()).handle(anyLong(), anyLong(), any(), any(), anyString());
-    }
-
-    @Test
-    @DisplayName("MSG-05 隐私版本过期时不消费挑战或读取私有存储")
-    void staleConsentDoesNotReserveQuota()
-    {
-        var submission = new VisitorMessageService.Submission("测试访客", "021-55550123", null, null, null,
-            "请提供压力变送器的规格以及测试报价。", "challenge", "TEST", "outdated");
-
-        ApiException error = assertThrows(ApiException.class, () -> service.submit(submission, "127.0.0.1"));
-
-        assertThat(error.response().data()).containsEntry("reason", "PRIVACY_VERSION_CHANGED");
-        verifyNoInteractions(mapper, gate, privacy);
+        var calls = inOrder(mapper);
+        calls.verify(mapper).lockMessage(17);
+        calls.verify(mapper).lockMessage(18);
+        calls.verify(mapper).handle(17, 1, null, "operator");
+        calls.verify(mapper).handle(18, 1, null, "operator");
     }
 
     @Test
     @DisplayName("审核词与留言使用相同的全半角、大小写和空白规范")
     void blockedWordsUseTheSameNormalizationAsMessageContent()
     {
-        var moderated = new VisitorMessageService(mapper, products, privacy, gate, 103, "v1", " ＡＢＣ　 ＤＥＦ ");
+        var moderated = new VisitorMessageService(mapper, products, privacy, gate, " ＡＢＣ　 ＤＥＦ ");
         var submission = new VisitorMessageService.Submission("测试访客", "021-55550123", null, null, null,
-            "测试留言包含 abc def 字样", "challenge", "TEST", "v1");
+            "测试留言包含 abc def 字样", "challenge", "TEST");
 
         ApiException error = assertThrows(ApiException.class, () -> moderated.submit(submission, "127.0.0.1"));
 
@@ -88,9 +74,8 @@ class VisitorMessageServiceTest
     {
         var product = new Product(7, 2, "目录名称", null, 1, 0, 1, null, null, null, 1, null, null);
         when(products.publicDetail(7)).thenReturn(new ProductDetails(product, List.of(), List.of(), List.of()));
-        when(mapper.validDepartment(103)).thenReturn(true);
         var submission = new VisitorMessageService.Submission("测试访客", "021-55550123", null, 7L, input,
-            "请提供压力变送器的规格以及测试报价。", "challenge", "TEST", "v1");
+            "请提供压力变送器的规格以及测试报价。", "challenge", "TEST");
 
         TransactionSynchronizationManager.initSynchronization();
         try

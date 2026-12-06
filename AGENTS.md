@@ -23,8 +23,8 @@
 - 沿用现有模块名和 `com.instrument` 命名空间。业务校验和事务放在 Service，SQL 与 Mapper 放在业务所属模块。
 - 修改现有系统接口时，保留调用方依赖的路径、鉴权和响应字段。普通接口复用 `AjaxResult`，现有分页接口复用 `BaseController.startPage()` 和 `getDataTable()`，返回 `rows` 和 `total`。新增门户接口按对应 OpenAPI 契约实现。
 - 修改权限相关功能时，核对 Controller 的 `@PreAuthorize`、菜单权限码、Service 的数据范围及 Mapper 查询。涉及列表、详情、导出或批量操作的改动，检查各入口是否执行同一授权规则。
-- 表结构或种子数据变更维护项目根目录的 `instrument_portal_init.sql`（空库初始化脚本，含 `DROP TABLE IF EXISTS`）。已有库的变更使用独立的版本化增量 SQL，并记录执行顺序。
-- 环境专用配置通过环境变量注入，或放在 Git 忽略的 `backend/admin/src/main/resources/application-dev.yml`。提交中避免包含真实连接凭据、JWT 密钥、日志和上传文件。保留 `backend/LICENSE` 中的原始许可和版权声明。
+- 表结构或种子数据变更维护 `backend/sql/instrument_portal_init.sql`（空库初始化脚本，含 `DROP TABLE IF EXISTS`）。已有库的变更使用独立的版本化增量 SQL，并记录执行顺序。
+- 环境专用配置通过环境变量注入，本地开发也可使用 Git 忽略的 `config/application-dev.yml`。提交中避免包含真实连接凭据、JWT 密钥、日志和上传文件。保留 `backend/LICENSE` 中的原始许可和版权声明。
 - 接口契约发生变化时，同步对应 OpenAPI 和联调文档。调整启动步骤、配置项或仓库结构时，同步 README。
 
 ## 验证

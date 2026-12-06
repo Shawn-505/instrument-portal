@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.instrument.common.constant.UserConstants;
@@ -25,14 +24,11 @@ public class AdminDeptService
 
     private final SysDeptMapper mapper;
     private final ISysDeptService departments;
-    private final long messageDepartmentId;
 
-    public AdminDeptService(SysDeptMapper mapper, ISysDeptService departments,
-            @Value("${portal.messages.department-id:0}") long messageDepartmentId)
+    public AdminDeptService(SysDeptMapper mapper, ISysDeptService departments)
     {
         this.mapper = mapper;
         this.departments = departments;
-        this.messageDepartmentId = messageDepartmentId;
     }
 
     public List<SysDept> tree()
@@ -168,10 +164,6 @@ public class AdminDeptService
 
     private void checkCanDisable(Map<Long, SysDept> tree, long id)
     {
-        if (id == messageDepartmentId)
-        {
-            throw conflict("该部门接收门户留言，请先变更留言接收部门");
-        }
         if (tree.values().stream().anyMatch(dept -> UserConstants.DEPT_NORMAL.equals(dept.getStatus())
                 && dept.getAncestors() != null && List.of(dept.getAncestors().split(",")).contains(Long.toString(id))))
         {

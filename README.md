@@ -17,16 +17,16 @@ Instrument Portal 面向仪表设备公司，规划建设产品官网和内部�
 | [frontend/](frontend/) | Vue 3、Vue Router 和 Vite 前端，包含门户、管理后台和接口请求 |
 | [compose.yaml](compose.yaml) | 单机部署配置，管理后端、MySQL、Redis 和 Caddy |
 | [prototype/](prototype/) | 官网及后台交互原型和页面参考资源 |
-| [instrument_portal_init.sql](instrument_portal_init.sql) | MySQL 建库初始化脚本（系统表 + 门户表 + 种子数据，空库一次执行） |
+| [backend/sql/instrument_portal_init.sql](backend/sql/instrument_portal_init.sql) | MySQL 建库初始化脚本（系统表 + 门户表 + 种子数据，空库一次执行） |
 | [docs/](docs/) | 官网及后台需求、后端实现方案和 OpenAPI 契约 |
 
 需要随前端发布的 Logo、图标等静态资源放在 `frontend/public/`。本地后端从仓库根目录启动时，日志和运行时文件默认写入 `logs/`、`uploads/` 和 `portal-assets/`，这些目录由 Git 忽略。
 
 ## 开发入口
 
-准备 JDK 17 或更高版本、Maven 3.9+、MySQL 8 和 Redis。数据库初始化、本地配置、构建和启动步骤见 [后端开发指南](backend/README.md)。
+准备 JDK 17 或更高版本、Maven 3.9+、MySQL 8 和 Redis。本地连接配置放在 Git 忽略的 `config/application-dev.yml`。数据库初始化、构建和启动步骤见 [后端开发指南](backend/README.md)。
 
-生产部署使用 [compose.yaml](compose.yaml)、[环境变量模板](.env.example)、Maven 生成的 `admin.jar` 和前端 `dist/`。服务器准备、配置密钥、首次启动和公网发布见 [云部署手册](docs/backend-deployment.md)。
+生产部署使用 [compose.yaml](compose.yaml)、[环境变量模板](.env.example)、Maven 生成的 `admin.jar` 和前端 `dist/`。默认单机 Compose 部署的后端使用 `.env` 中的 `MYSQL_ROOT_PASSWORD` 连接内部网络上的 MySQL。服务器准备、配置密钥、首次启动和公网发布见 [云部署手册](docs/backend-deployment.md)。
 
 ### 前端运行
 
@@ -45,7 +45,7 @@ npm --prefix frontend run dev
 
 1. 使用已初始化的本地库和 Redis 启动后端，确认后台图形验证码可用。
 2. 使用有产品发布权限的测试账号新增启用的末级分类和产品，上传主图后上架。到官网检查分类、搜索结果和产品详情。下架后重新打开详情地址，确认页面提示已下架。
-3. 按后端开发指南配置访客留言的归属部门、隐私版本及密钥。从产品详情点击「立即咨询」，填写测试留言。到后台检查来源、脱敏手机号和处理状态。
+3. 按后端开发指南配置访客留言密钥。从产品详情点击「立即咨询」，填写测试留言并勾选同意隐私说明。使用有留言权限的后台账号检查来源、脱敏手机号和处理状态。
 
 ## 项目资料
 

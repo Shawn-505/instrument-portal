@@ -11,8 +11,8 @@ target/
 /data/
 /backups/
 portal-assets/
-portal-objects/
 /uploads/
+/config/application-dev.yml
 /backend/admin/src/main/resources/application-dev.yml
 logs/
 *.log

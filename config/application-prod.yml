@@ -27,8 +27,6 @@ portal:
   assets:
     storage-path: /var/lib/instrument/portal-assets
   messages:
-    department-id: "${APP_MESSAGE_DEPARTMENT_ID}"
-    privacy-version: "${APP_MESSAGE_PRIVACY_VERSION}"
     encryption-key: "${APP_MESSAGE_ENCRYPTION_KEY}"
     lookup-key: "${APP_MESSAGE_LOOKUP_KEY}"
 

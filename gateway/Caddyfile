@@ -1,0 +1,18 @@
+{$SITE_DOMAIN} {
+    encode zstd gzip
+
+    @backend path /api /api/* /monitor /monitor/* /profile /profile/*
+    handle @backend {
+        reverse_proxy backend:8080 {
+            header_up -Proxy-Client-IP
+            header_up -WL-Proxy-Client-IP
+            header_up -X-Real-IP
+        }
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}
