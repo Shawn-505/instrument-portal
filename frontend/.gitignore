@@ -5,3 +5,4 @@ dist/
 .env.*.local
 .local/
 .npm-cache/
+tests/integration-accounts.json

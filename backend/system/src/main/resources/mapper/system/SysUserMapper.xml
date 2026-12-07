@@ -165,7 +165,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			<if test="sex != null and sex != ''">sex = #{sex},</if>
             <if test="avatar != null">avatar = #{avatar},</if>
             <if test="status != null and status != ''">
-                session_version = session_version + if(status = '0' and #{status} = '1', 1, 0),
+                session_version = session_version + if(status != #{status}, 1, 0),
                 status = #{status},
             </if>
  			<if test="loginIp != null and loginIp != ''">login_ip = #{loginIp},</if>
@@ -178,7 +178,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	</update>
 	
 	<update id="updateUserStatus" parameterType="SysUser">
-        update sys_user set session_version = session_version + if(status = '0' and #{status} = '1', 1, 0),
+        update sys_user set session_version = session_version + if(status != #{status}, 1, 0),
             status = #{status}, update_time = sysdate() where id = #{userId} and del_flag = '0'
 	</update>
 	

@@ -1,6 +1,5 @@
 package com.instrument.portal.service;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,10 +17,11 @@ public class MessageGate
     private static final String PREFIX = "portal_msg:{visitor}:";
     public static final int CAPTCHA_SECONDS = 120;
 
-    private static final RedisScript<Long> CAPTCHA_LIMIT = RedisScript.of("""
+    private static final RedisScript<Long> CAPTCHA_CHALLENGE = RedisScript.of("""
         local count = redis.call('INCR', KEYS[1])
         if count == 1 then redis.call('EXPIRE', KEYS[1], 60) end
         if count > tonumber(ARGV[1]) then return math.max(1, redis.call('TTL', KEYS[1])) end
+        redis.call('SET', KEYS[2], ARGV[2], 'EX', tonumber(ARGV[3]))
         return 0
         """, Long.class);
 
@@ -65,12 +65,17 @@ public class MessageGate
         this.redis = redis;
     }
 
-    public void limitCaptcha(String ipKey, int requestsPerMinute)
+    /**
+     * 限流计数与验证码写入在同一 Lua 脚本内原子完成：
+     * 写入失败不消耗配额，限流拒绝也不残留验证码键。
+     */
+    public void challenge(String ipKey, String id, String value, int requestsPerMinute)
     {
         Long wait;
         try
         {
-            wait = redis.execute(CAPTCHA_LIMIT, List.of(PREFIX + "captcha-rate:" + ipKey), Integer.toString(requestsPerMinute));
+            wait = redis.execute(CAPTCHA_CHALLENGE, List.of(PREFIX + "captcha-rate:" + ipKey, captchaKey(id)),
+                Integer.toString(requestsPerMinute), value, Integer.toString(CAPTCHA_SECONDS));
         }
         catch (RuntimeException error)
         {
@@ -83,18 +88,6 @@ public class MessageGate
         if (wait > 0)
         {
             throw limited(wait);
-        }
-    }
-
-    public void challenge(String id, String value)
-    {
-        try
-        {
-            redis.opsForValue().set(captchaKey(id), value, Duration.ofSeconds(CAPTCHA_SECONDS));
-        }
-        catch (RuntimeException error)
-        {
-            throw unavailable();
         }
     }
 

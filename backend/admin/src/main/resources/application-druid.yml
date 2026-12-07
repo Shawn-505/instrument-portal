@@ -6,9 +6,9 @@ spring:
         druid:
             # 主库数据源
             master:
-                url: jdbc:mysql://localhost:3306/ry-vue?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
-                username: root
-                password: password
+                url: ${INSTRUMENT_DB_URL:jdbc:mysql://localhost:3306/ry-vue?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8}
+                username: ${INSTRUMENT_DB_USER:root}
+                password: ${INSTRUMENT_DB_PASSWORD:password}
             # 从库数据源
             slave:
                 # 从数据源开关/默认关闭
@@ -46,9 +46,7 @@ spring:
                 # 设置白名单，不填则允许所有访问
                 allow:
                 url-pattern: /druid/*
-                # 控制台管理用户名和密码
-                login-username: instrument
-                login-password: 123456
+                # 控制台默认关闭；开启时须通过环境变量注入强口令，勿保留默认弱口令
             filter:
                 stat:
                     enabled: true

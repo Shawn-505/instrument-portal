@@ -52,6 +52,7 @@ SOURCE backend/sql/instrument_portal_init.sql;
 6. [V20261205_03](sql/migrations/V20261205_03__remove_legacy_initial_password.sql) 清理旧库中的初始密码参数。执行后从应用使用的 Redis 库删除旧缓存键 `sys_config:sys.user.initPassword`，再启动新版后端。
 7. [V20261206_01](sql/migrations/V20261206_01__share_visitor_message_inbox.sql) 更新共享收件箱的留言索引，允许留言的旧部门字段为空。
 8. [V20261206_02](sql/migrations/V20261206_02__drop_unused_visitor_message_fields.sql) 移除留言的部门、并发版本和隐私说明版本列，保留原留言记录和其余字段。
+9. [V20261207_01](sql/migrations/V20261207_01__dept_management_grantable.sql) 部门管理改为权限码授权，补齐部门新增/编辑按钮权限；超级管理员可将部门管理分配给其他角色。
 
 用当前初始化脚本创建的空库已包含这些调整。
 
@@ -98,6 +99,8 @@ portal:
 `config/application-dev.yml` 由 Git 忽略。以仓库根目录为工作目录启用 `dev` profile 时，Spring Boot 会自动加载这个 JAR 外部文件。默认配置位于 `admin/src/main/resources/` 下的 [application.yml](admin/src/main/resources/application.yml) 和 [application-druid.yml](admin/src/main/resources/application-druid.yml)。
 
 后端启动前须在本地配置中填写 `token.secret`，或设置环境变量 `INSTRUMENT_TOKEN_SECRET`。使用独立生成的随机密钥。切换签名密钥后，已登录的用户须重新登录。
+
+数据源默认值可用 `INSTRUMENT_DB_URL`、`INSTRUMENT_DB_USER`、`INSTRUMENT_DB_PASSWORD` 覆盖。接口文档默认关闭，开发时可用 `INSTRUMENT_API_DOCS=true` 和 `INSTRUMENT_SWAGGER=true` 开启。跨域默认关闭（Caddy/vite 代理的同源部署），确需跨域时用 `INSTRUMENT_CORS_ORIGINS` 配置逗号分隔的来源白名单。
 
 默认的 [Logback 配置](admin/src/main/resources/logback.xml) 将文件日志写入工作目录下的 `logs/`。也可用 `INSTRUMENT_LOG_DIR` 指定其他可写目录。
 

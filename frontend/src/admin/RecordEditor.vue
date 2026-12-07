@@ -142,6 +142,11 @@ function uploadBusy(value) { uploads.value += value ? 1 : -1 }
 async function uploadAvatar(event) {
   const selected = event.target.files[0]
   if (!selected || busy.value) return
+  if (selected.size > 2 * 1024 * 1024) {
+    failure.value = '头像文件不能超过 2MB。'
+    event.target.value = ''
+    return
+  }
   const body = new FormData()
   body.set('file', selected)
   uploadBusy(true)

@@ -4,9 +4,11 @@ import LoadState from '../components/LoadState.vue'
 import Modal from '../components/Modal.vue'
 import { useLoad } from '../components/useLoad'
 import { flattenTree, toggles } from './pages'
-import { adminApi } from './session'
+import { adminApi, can } from './session'
 
 const path = '/system/dept'
+const hasAdd = can('system:dept:add')
+const hasEdit = can('system:dept:edit')
 const { data, pending, error, load } = useLoad(() => path, async signal => (await adminApi(path + '/tree', { signal })).data)
 const collapsed = ref(new Set())
 const mode = ref('')
@@ -73,7 +75,7 @@ async function save() {
   <div class="admin-card">
     <div class="table-head">
       <div class="actions">
-        <button type="button" class="button" :disabled="pending || !!error" @click="open('create')">新增部门</button>
+        <button v-if="hasAdd" type="button" class="button" :disabled="pending || !!error" @click="open('create')">新增部门</button>
         <button type="button" class="button outline" @click="collapsed = new Set()">全部展开</button>
         <button type="button" class="button outline" @click="collapsed = new Set(all.map(row => row.deptId))">全部收起</button>
       </div>
@@ -94,9 +96,9 @@ async function save() {
             <td>{{ row.orderNum }}</td>
             <td><span class="tag" :class="{ good: row.status === 0 }">{{ toggles[row.status] }}</span></td>
             <td><div class="actions">
-              <button v-if="row.status === 0" type="button" class="cell-link" @click="open('create', null, row.deptId)">新增下级</button>
-              <button type="button" class="cell-link" @click="open('edit', row)">编辑</button>
-              <button type="button" class="cell-link" @click="open('status', row)">{{ row.status === 0 ? '停用' : '启用' }}</button>
+              <button v-if="hasAdd && row.status === 0" type="button" class="cell-link" @click="open('create', null, row.deptId)">新增下级</button>
+              <button v-if="hasEdit" type="button" class="cell-link" @click="open('edit', row)">编辑</button>
+              <button v-if="hasEdit" type="button" class="cell-link" @click="open('status', row)">{{ row.status === 0 ? '停用' : '启用' }}</button>
             </div></td>
           </tr>
         </tbody>

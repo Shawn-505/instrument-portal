@@ -55,12 +55,11 @@ public class PublicMessageController
     @GetMapping("/captcha")
     public ApiResponse<Challenge> captcha(HttpServletRequest request) throws IOException
     {
-        gate.limitCaptcha(messages.ipKey(request.getRemoteAddr()), captchaRequestsPerMinute);
         String id = UUID.randomUUID().toString();
         String answer = captcha.createText();
+        gate.challenge(messages.ipKey(request.getRemoteAddr()), id, answer, captchaRequestsPerMinute);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(captcha.createImage(answer), "png", bytes);
-        gate.challenge(id, answer);
         return ApiResponse.ok(new Challenge(id, "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes.toByteArray()),
             MessageGate.CAPTCHA_SECONDS));
     }

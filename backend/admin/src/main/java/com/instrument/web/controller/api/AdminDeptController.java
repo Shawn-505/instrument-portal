@@ -25,7 +25,6 @@ import com.instrument.system.service.impl.AdminDeptService;
 
 @RestController
 @RequestMapping("/api/admin/system/dept")
-@PreAuthorize("T(com.instrument.common.utils.SecurityUtils).isAdmin()")
 public class AdminDeptController
 {
     private final AdminDeptService departments;
@@ -36,12 +35,14 @@ public class AdminDeptController
     }
 
     @GetMapping("/tree")
+    @PreAuthorize("@ss.hasPermi('system:dept:list')")
     public ApiResponse<List<DeptNode>> tree()
     {
         return ApiResponse.ok(departments.tree().stream().map(DeptNode::from).toList());
     }
 
     @PostMapping
+    @PreAuthorize("@ss.hasPermi('system:dept:add')")
     @Log(title = "部门管理", businessType = BusinessType.INSERT)
     public ApiResponse<Map<String, String>> create(@Valid @RequestBody DeptRequest request)
     {
@@ -49,6 +50,7 @@ public class AdminDeptController
     }
 
     @PutMapping("/{deptId}")
+    @PreAuthorize("@ss.hasPermi('system:dept:edit')")
     @Log(title = "部门管理", businessType = BusinessType.UPDATE)
     public ApiResponse<Map<String, Integer>> update(@PathVariable String deptId, @Valid @RequestBody DeptRequest request)
     {
@@ -58,6 +60,7 @@ public class AdminDeptController
     }
 
     @PutMapping("/{deptId}/status")
+    @PreAuthorize("@ss.hasPermi('system:dept:edit')")
     @Log(title = "部门管理", businessType = BusinessType.UPDATE)
     public ApiResponse<Map<String, Integer>> changeStatus(@PathVariable String deptId, @Valid @RequestBody StatusRequest request)
     {
@@ -86,7 +89,8 @@ public class AdminDeptController
         static DeptNode from(SysDept dept)
         {
             return new DeptNode(dept.getDeptId().toString(), dept.getParentId().toString(), dept.getDeptName(),
-                dept.getOrderNum(), Integer.parseInt(dept.getStatus()), dept.getChildren().stream().map(DeptNode::from).toList());
+                dept.getOrderNum(), dept.getStatus() == null ? 0 : Integer.parseInt(dept.getStatus()),
+                dept.getChildren().stream().map(DeptNode::from).toList());
         }
     }
 }

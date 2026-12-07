@@ -33,7 +33,8 @@ public class AdminDeptService
 
     public List<SysDept> tree()
     {
-        return departments.buildDeptTree(departments.selectDeptList(new SysDept()));
+        // 部门管理按权限码授权，管理树面向整个组织，不走个人数据范围
+        return departments.buildDeptTree(mapper.selectDeptList(new SysDept()));
     }
 
     @Transactional

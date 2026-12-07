@@ -743,17 +743,46 @@ class AdminApiBaselineTest
     }
 
     @Test
-    @DisplayName("部门管理接口拒绝拥有部门菜单权限的普通账号")
-    void departmentManagementRequiresBuiltInAdministrator() throws Exception
+    @DisplayName("部门管理接口按权限码放行获权账号")
+    void departmentManagementFollowsPermissionCodes() throws Exception
     {
         authenticate(Set.of("system:dept:list", "system:dept:add", "system:dept:edit"));
         String path = "/api/admin/system/dept";
         String department = """
             {"parentId":"0","deptName":"测试部门","orderNum":0}
             """;
+        when(departmentManagement.tree()).thenReturn(List.of());
+        when(departmentManagement.create(any(SysDept.class))).thenReturn(110L);
+        when(departmentManagement.update(any(SysDept.class))).thenReturn(1);
+        when(departmentManagement.changeStatus(110L, "1")).thenReturn(1);
 
         mvc.perform(get(path + "/tree").header("Authorization", "Bearer session-token"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk());
+        mvc.perform(post(path).header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value("110"));
+        mvc.perform(put(path + "/110").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isOk());
+        mvc.perform(put(path + "/110/status").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":1}"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("部门管理接口拒绝缺少对应权限的账号")
+    void departmentManagementRejectsMissingPermissions() throws Exception
+    {
+        authenticate(Set.of("system:dept:list"));
+        String path = "/api/admin/system/dept";
+        String department = """
+            {"parentId":"0","deptName":"测试部门","orderNum":0}
+            """;
+        when(departmentManagement.tree()).thenReturn(List.of());
+
+        mvc.perform(get(path + "/tree").header("Authorization", "Bearer session-token"))
+            .andExpect(status().isOk());
         mvc.perform(post(path).header("Authorization", "Bearer session-token")
                 .contentType(MediaType.APPLICATION_JSON).content(department))
             .andExpect(status().isForbidden());
@@ -763,7 +792,9 @@ class AdminApiBaselineTest
         mvc.perform(put(path + "/110/status").header("Authorization", "Bearer session-token")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":1}"))
             .andExpect(status().isForbidden());
-        verifyNoInteractions(departmentManagement);
+        verify(departmentManagement, never()).create(any());
+        verify(departmentManagement, never()).update(any());
+        verify(departmentManagement, never()).changeStatus(anyLong(), any());
     }
 
     @Test

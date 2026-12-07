@@ -8,6 +8,6 @@ public record VisitorMessage(long id, String guestName, String phoneCiphertext, 
 {
     public String sourceType()
     {
-        return sourcePage.startsWith("/products/") ? "PRODUCT_DETAIL" : "CONTACT";
+        return sourcePage != null && sourcePage.startsWith("/products/") ? "PRODUCT_DETAIL" : "CONTACT";
     }
 }

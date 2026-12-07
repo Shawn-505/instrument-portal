@@ -62,19 +62,8 @@ public class VisitorMessageService
         }
         String phone = normalizePhone(input.phone());
         String phoneKey = privacy.digest("message-phone", phone);
-        String productName = input.productName();
-        if (input.productId() != null)
-        {
-            String catalogName = productName(input.productId());
-            if (productName == null)
-            {
-                productName = catalogName;
-            }
-        }
-        if (productName != null && productName.isBlank())
-        {
-            productName = null;
-        }
+        // 先完成验证码与防刷预留，再查产品目录，避免未过验证码的请求触发数据库探测。
+        // 后续校验失败回滚时由 afterCompletion 释放预留额度；验证码为一次性，前端出错后会刷新。
         Reservation reservation = gate.reserve(input.captchaId(), input.captchaCode(),
             privacy.digest("message-duplicate", phone + "\u0000" + normalized), ipKey(ip), phoneKey);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization()
@@ -88,6 +77,19 @@ public class VisitorMessageService
                 }
             }
         });
+        String productName = input.productName();
+        if (input.productId() != null)
+        {
+            String catalogName = productName(input.productId());
+            if (productName == null)
+            {
+                productName = catalogName;
+            }
+        }
+        if (productName != null && productName.isBlank())
+        {
+            productName = null;
+        }
         String masked = phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
         String sourcePage = input.productId() == null ? "/contact" : "/products/" + input.productId();
         messages.insert(new MessageSubmission(guestName, privacy.encrypt(phone), phoneKey, masked, input.company(),

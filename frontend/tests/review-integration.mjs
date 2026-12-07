@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { loadAccounts } from './accounts.mjs'
 import { createConnection } from 'node:net'
 import { randomBytes } from 'node:crypto'
 
 const base = 'http://127.0.0.1:5174'
-const accounts = JSON.parse(await readFile(new URL('./integration-accounts.json', import.meta.url), 'utf8'))
+const accounts = await loadAccounts()
 const results = []
 function mark(name) { results.push(name); console.log('PASS', name) }
 const memory = new Map()

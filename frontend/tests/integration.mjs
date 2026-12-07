@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createConnection } from 'node:net'
 import { randomBytes } from 'node:crypto'
+import { loadAccounts, saveAccounts } from './accounts.mjs'
 
 const base = 'http://127.0.0.1:5174'
-const accounts = JSON.parse(await readFile(new URL('./integration-accounts.json', import.meta.url), 'utf8'))
+const accounts = await loadAccounts()
 const results = []
 function mark(name) { results.push(name); console.log('PASS', name) }
 const memory = new Map()
@@ -133,7 +134,7 @@ const newPassword = 'Updated9!' + randomBytes(4).toString('hex')
 await api(adminPrefix + '/system/user/profile/updatePwd', 'PUT', { oldPassword: accounts.forced, newPassword }, forced.token)
 await api(adminPrefix + '/getInfo', 'GET', undefined, forced.token, 401)
 accounts.forced = newPassword
-await import('node:fs/promises').then(({writeFile}) => writeFile(new URL('./integration-accounts.json', import.meta.url), JSON.stringify(accounts)))
+await saveAccounts(accounts)
 mark('editor restrictions, forced password update and old session revocation')
 
 const { data: captcha } = await api(portal + '/messages/captcha')

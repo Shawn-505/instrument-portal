@@ -126,17 +126,24 @@ public class AdminMessageController
         List<VisitorMessage> rows = messages.export(toQuery(filter));
         try (SXSSFWorkbook workbook = new SXSSFWorkbook())
         {
-            var sheet = workbook.createSheet("访客留言");
-            writeRow(sheet.createRow(0), SHEET_HEADERS);
-            int index = 1;
-            for (VisitorMessage row : rows)
+            try
             {
-                writeRow(sheet.createRow(index++), java.util.Arrays.asList(row.guestName(), messages.revealPhone(row),
-                    row.company(), row.productName(), row.content(), stateLabel(row.status()),
-                    timestamp(row.createTime()).toString(), row.handleRemark()));
+                var sheet = workbook.createSheet("访客留言");
+                writeRow(sheet.createRow(0), SHEET_HEADERS);
+                int index = 1;
+                for (VisitorMessage row : rows)
+                {
+                    writeRow(sheet.createRow(index++), java.util.Arrays.asList(row.guestName(), messages.revealPhone(row),
+                        row.company(), row.productName(), row.content(), stateLabel(row.status()),
+                        timestamp(row.createTime()).toString(), row.handleRemark()));
+                }
+                AdminUserController.attachment(response, "messages.xlsx");
+                workbook.write(response.getOutputStream());
             }
-            AdminUserController.attachment(response, "messages.xlsx");
-            workbook.write(response.getOutputStream());
+            finally
+            {
+                workbook.dispose();
+            }
         }
         log.info("留言导出 actor={} rows={} status={} dates={}/{} guestFilter={} phoneFilter={} productFilter={}",
             SecurityUtils.getUserId(), rows.size(), filter.status(), filter.startDate(), filter.endDate(),

@@ -145,7 +145,14 @@ insert into sys_menu values('100',  '用户管理', '1',   '1', '/user',       '
 insert into sys_menu values('101',  '角色管理', '1',   '2', '/role',       'system/role/index',        '', '', 1, 0, 'C', '0', '0', 'system:role:list',        'peoples',       'admin', sysdate(), '', sysdate(), '角色管理菜单');
 insert into sys_menu values('102',  '菜单管理', '1',   '3', '/menu',       'system/menu/index',        '', '', 1, 0, 'C', '0', '0', 'system:menu:list',        'tree-table',    'admin', sysdate(), '', sysdate(), '菜单管理菜单');
 insert into sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time, remark)
-values ('部门管理', 1, 4, '/dept', 'system/dept/index', 'C', 'system:dept:list', 'tree', 'admin', sysdate(), '仅内置超级管理员');
+values ('部门管理', 1, 4, '/dept', 'system/dept/index', 'C', 'system:dept:list', 'tree', 'admin', sysdate(), '按权限授权，可分配给其他角色');
+-- 部门管理按钮（父级为上方自动编号的部门菜单）
+insert into sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time, remark)
+select '部门新增', menu_id, 1, '', '', 'F', 'system:dept:add', '#', 'admin', sysdate(), ''
+from sys_menu where perms = 'system:dept:list' and menu_type = 'C';
+insert into sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time, remark)
+select '部门编辑', menu_id, 2, '', '', 'F', 'system:dept:edit', '#', 'admin', sysdate(), ''
+from sys_menu where perms = 'system:dept:list' and menu_type = 'C';
 insert into sys_menu values('108',  '日志管理', '1',   '9', '/log', null,                         '', '', 1, 0, 'M', '0', '0', '',                        'log',           'admin', sysdate(), '', sysdate(), '日志管理菜单');
 -- 三级菜单
 insert into sys_menu values('500',  '操作日志', '108', '1', '/operlog',    'monitor/operlog/index',    '', '', 1, 0, 'C', '0', '0', 'monitor:operlog:list',    'form',          'admin', sysdate(), '', sysdate(), '操作日志菜单');

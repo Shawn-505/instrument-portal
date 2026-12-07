@@ -305,7 +305,7 @@
         ],
         "operationId": "listPublicProducts",
         "summary": "分页搜索官网产品",
-        "description": "只返回可见产品。支持叠加关键字和分类条件。按显示排序升序、上架时间倒序、ID 倒序。无匹配结果时 data=[]、total=0。",
+        "description": "只返回可见产品。支持叠加关键字和分类条件。按显示排序升序、上架时间倒序、ID 倒序。无匹配结果时 data=[]、total=0。同一 IP 每分钟最多 240 次，超出返回 429；限流组件不可用时放行。",
         "x-implementation": "portal-new",
         "security": [],
         "parameters": [
@@ -404,6 +404,9 @@
           },
           "400": {
             "$ref": "#/components/responses/Error400"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
           },
           "404": {
             "description": "资源不存在",
@@ -6956,8 +6959,10 @@
         ],
         "operationId": "getDeptManagementTree",
         "summary": "查询部门管理树",
-        "description": "仅内置超级管理员可访问。包含启用和停用部门。",
-        "x-super-admin-only": true,
+        "description": "需 system:dept:list 权限。包含启用和停用部门。",
+        "x-permissions": [
+          "system:dept:list"
+        ],
         "responses": {
           "200": {
             "description": "成功",
@@ -7009,8 +7014,10 @@
         ],
         "operationId": "createDept",
         "summary": "新增部门",
-        "description": "仅内置超级管理员可访问。新部门默认启用，同一上级下部门名称须唯一。",
-        "x-super-admin-only": true,
+        "description": "需 system:dept:add 权限。新部门默认启用，同一上级下部门名称须唯一。",
+        "x-permissions": [
+          "system:dept:add"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7087,8 +7094,10 @@
         ],
         "operationId": "updateDept",
         "summary": "编辑部门",
-        "description": "仅内置超级管理员可访问。可调整上级和排序，移动时同步更新下属部门的祖先路径。",
-        "x-super-admin-only": true,
+        "description": "需 system:dept:edit 权限。可调整上级和排序，移动时同步更新下属部门的祖先路径。",
+        "x-permissions": [
+          "system:dept:edit"
+        ],
         "parameters": [
           {
             "name": "deptId",
@@ -7167,8 +7176,10 @@
         ],
         "operationId": "changeDeptStatus",
         "summary": "启用或停用部门",
-        "description": "仅内置超级管理员可访问。停用前检查启用下级、用户归属、角色授权和留言接收配置。",
-        "x-super-admin-only": true,
+        "description": "需 system:dept:edit 权限。停用前检查启用下级、用户归属、角色授权和留言接收配置。",
+        "x-permissions": [
+          "system:dept:edit"
+        ],
         "parameters": [
           {
             "name": "deptId",
