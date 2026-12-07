@@ -156,9 +156,15 @@ public class Constants
     public static final String LOOKUP_LDAPS = "ldaps:";
 
     /**
-     * 自动识别json对象白名单配置（仅允许解析的包名，范围越小越安全）
+     * 自动识别json对象白名单配置（仅允许实际写入 Redis 的类，范围越小越安全）
      */
-    public static final String[] JSON_WHITELIST_STR = { "com.instrument" };
+    public static final String[] JSON_WHITELIST_STR = {
+        "com.instrument.common.core.domain.model.LoginUser",
+        "com.instrument.common.core.domain.entity.SysUser",
+        "com.instrument.common.core.domain.entity.SysDept",
+        "com.instrument.common.core.domain.entity.SysRole",
+        "com.instrument.common.core.domain.entity.SysDictData"
+    };
 
     /**
      * 部门相关常量

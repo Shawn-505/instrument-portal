@@ -2,7 +2,6 @@ package com.instrument.portal.service;
 
 import java.text.Normalizer;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import com.instrument.common.annotation.DataScope;
 import com.instrument.common.exception.ApiException;
 import com.instrument.portal.domain.MessageQuery;
 import com.instrument.portal.domain.MessageSubmission;
@@ -29,28 +27,18 @@ public class VisitorMessageService
     private final ProductService products;
     private final MessagePrivacy privacy;
     private final MessageGate gate;
-    private final long departmentId;
-    private final String privacyVersion;
     private final List<String> blockedWords;
 
     public VisitorMessageService(VisitorMessageMapper messages, ProductService products, MessagePrivacy privacy,
-            MessageGate gate, @Value("${portal.messages.department-id:0}") long departmentId,
-            @Value("${portal.messages.privacy-version:2026-11-v1}") String privacyVersion,
+            MessageGate gate,
             @Value("${portal.messages.blocked-words:}") String blockedWords)
     {
         this.messages = messages;
         this.products = products;
         this.privacy = privacy;
         this.gate = gate;
-        this.departmentId = departmentId;
-        this.privacyVersion = privacyVersion;
         this.blockedWords = Arrays.stream(blockedWords.split(",")).map(VisitorMessageService::normalizeText)
             .filter(word -> !word.isEmpty()).toList();
-    }
-
-    public String privacyVersion()
-    {
-        return privacyVersion;
     }
 
     public String ipKey(String ip)
@@ -61,10 +49,6 @@ public class VisitorMessageService
     @Transactional
     public void submit(Submission input, String ip)
     {
-        if (!privacyVersion.equals(input.privacyVersion()))
-        {
-            throw new ApiException(400, "PRIVACY_VERSION_CHANGED", "隐私说明已更新，请重新确认");
-        }
         String guestName = input.guestName().trim();
         String original = input.content().trim();
         if (guestName.length() < 2 || original.length() < 10 || original.codePoints().noneMatch(Character::isLetterOrDigit))
@@ -78,23 +62,8 @@ public class VisitorMessageService
         }
         String phone = normalizePhone(input.phone());
         String phoneKey = privacy.digest("message-phone", phone);
-        if (departmentId <= 0 || !messages.validDepartment(departmentId))
-        {
-            throw new ApiException(503, "TEMPORARILY_UNAVAILABLE", "留言服务暂时不可用");
-        }
-        String productName = input.productName();
-        if (input.productId() != null)
-        {
-            String catalogName = productName(input.productId());
-            if (productName == null)
-            {
-                productName = catalogName;
-            }
-        }
-        if (productName != null && productName.isBlank())
-        {
-            productName = null;
-        }
+        // 先完成验证码与防刷预留，再查产品目录，避免未过验证码的请求触发数据库探测。
+        // 后续校验失败回滚时由 afterCompletion 释放预留额度；验证码为一次性，前端出错后会刷新。
         Reservation reservation = gate.reserve(input.captchaId(), input.captchaCode(),
             privacy.digest("message-duplicate", phone + "\u0000" + normalized), ipKey(ip), phoneKey);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization()
@@ -108,10 +77,23 @@ public class VisitorMessageService
                 }
             }
         });
+        String productName = input.productName();
+        if (input.productId() != null)
+        {
+            String catalogName = productName(input.productId());
+            if (productName == null)
+            {
+                productName = catalogName;
+            }
+        }
+        if (productName != null && productName.isBlank())
+        {
+            productName = null;
+        }
         String masked = phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
+        String sourcePage = input.productId() == null ? "/contact" : "/products/" + input.productId();
         messages.insert(new MessageSubmission(guestName, privacy.encrypt(phone), phoneKey, masked, input.company(),
-            input.productId(), productName, input.productId() == null ? "CONTACT" : "PRODUCT_DETAIL",
-            ip, original, privacyVersion, departmentId));
+            input.productId(), productName, sourcePage, ip, original));
     }
 
     private String productName(long id)
@@ -140,17 +122,15 @@ public class VisitorMessageService
         return privacy.decrypt(message.phoneCiphertext());
     }
 
-    @DataScope(deptAlias = "m")
     @Transactional(readOnly = true)
     public Page list(MessageQuery query, int pageNum, int pageSize)
     {
         return new Page(messages.list(query, pageSize, (pageNum - 1L) * pageSize), messages.count(query));
     }
 
-    @DataScope(deptAlias = "m")
-    public VisitorMessage detail(MessageQuery query, long id)
+    public VisitorMessage detail(long id)
     {
-        VisitorMessage row = messages.detail(query, id);
+        VisitorMessage row = messages.detail(id);
         if (row == null)
         {
             throw notFound();
@@ -158,57 +138,42 @@ public class VisitorMessageService
         return row;
     }
 
-    @DataScope(deptAlias = "m")
     public List<VisitorMessage> export(MessageQuery query)
     {
         return messages.list(query, null, 0);
     }
 
-    @DataScope(deptAlias = "m")
     @Transactional
-    public int handle(MessageQuery query, List<VersionedId> ids, Integer status, String remark, long operatorId, String operator)
+    public int handle(List<Long> ids, Integer status, String remark, String operator)
     {
         if (status == null && remark == null)
         {
             throw new ApiException(400, "BAD_REQUEST", "请提供状态或处理备注");
         }
-        List<VersionedId> sorted = ids.stream().sorted(Comparator.comparingLong(VersionedId::id)).toList();
-        for (VersionedId item : sorted)
-        {
-            long current = lockVersion(query, item.id());
-            if (current != item.version())
-            {
-                throw stale(current);
-            }
-        }
-        for (VersionedId item : sorted)
-        {
-            if (messages.handle(item.id(), item.version(), status, remark, operatorId, operator) != 1)
-            {
-                throw stale(item.version());
-            }
-        }
-        return sorted.size();
+        List<Long> locked = lockMessages(ids);
+        locked.forEach(id -> messages.handle(id, status, remark, operator));
+        return locked.size();
     }
 
-    @DataScope(deptAlias = "m")
     @Transactional
-    public int delete(MessageQuery query, List<Long> ids, String operator)
+    public int delete(List<Long> ids, String operator)
+    {
+        List<Long> locked = lockMessages(ids);
+        locked.forEach(id -> messages.delete(id, operator));
+        return locked.size();
+    }
+
+    private List<Long> lockMessages(List<Long> ids)
     {
         List<Long> sorted = ids.stream().sorted().toList();
-        sorted.forEach(id -> lockVersion(query, id));
-        sorted.forEach(id -> messages.delete(id, operator));
-        return sorted.size();
-    }
-
-    private long lockVersion(MessageQuery query, long id)
-    {
-        Long version = messages.lockVersion(query, id);
-        if (version == null)
+        for (long id : sorted)
         {
-            throw notFound();
+            if (messages.lockMessage(id) == null)
+            {
+                throw notFound();
+            }
         }
-        return version;
+        return sorted;
     }
 
     private String normalizePhone(String raw)
@@ -237,21 +202,12 @@ public class VisitorMessageService
         return new ApiException(404, "NOT_FOUND", "留言不存在");
     }
 
-    private ApiException stale(long current)
-    {
-        return new ApiException(409, "STALE_VERSION", "记录已更新，请重新读取", Map.of("currentVersion", current));
-    }
-
     public record Page(List<VisitorMessage> rows, long total)
     {
     }
 
-    public record VersionedId(long id, long version)
-    {
-    }
-
     public record Submission(String guestName, String phone, String company, Long productId, String productName,
-        String content, String captchaId, String captchaCode, String privacyVersion)
+        String content, String captchaId, String captchaCode)
     {
     }
 }

@@ -1,9 +1,8 @@
 package com.instrument.portal.domain;
 
 import java.time.LocalDateTime;
-import com.instrument.common.core.domain.BaseEntity;
 
-public class MessageQuery extends BaseEntity
+public class MessageQuery
 {
     private final String guestName;
     private final String phoneLookup;
@@ -21,11 +20,6 @@ public class MessageQuery extends BaseEntity
         this.status = status;
         this.start = start;
         this.end = end;
-    }
-
-    public static MessageQuery scope()
-    {
-        return new MessageQuery(null, null, null, null, null, null);
     }
 
     public String getGuestName() { return guestName; }

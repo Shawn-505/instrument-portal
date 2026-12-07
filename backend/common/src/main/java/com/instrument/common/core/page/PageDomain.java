@@ -72,16 +72,15 @@ public class PageDomain
     {
         if (StringUtils.isNotEmpty(isAsc))
         {
-            // 兼容前端排序类型
-            if ("ascending".equals(isAsc))
+            // 兼容前端排序类型；仅允许 asc/desc，其余取值一律按 asc 处理，避免排序方向拼入任意字符串
+            if ("descending".equalsIgnoreCase(isAsc))
             {
-                isAsc = "asc";
+                this.isAsc = "desc";
             }
-            else if ("descending".equals(isAsc))
+            else
             {
-                isAsc = "desc";
+                this.isAsc = "asc";
             }
-            this.isAsc = isAsc;
         }
     }
 

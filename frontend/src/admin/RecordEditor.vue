@@ -75,7 +75,7 @@ const { pending, error, load } = useLoad(() => action, async () => {
       options.value = menuOptions(menus.data.menus)
       departments.value = treeOptions(depts.data.depts)
     } else {
-      if (can('system:menu:list')) options.value = menuOptions((await adminApi('/system/menu/treeselect')).data)
+      if (can('system:menu:list')) options.value = menuOptions((await adminApi('/system/menu/treeselect?assignable=true')).data)
       departments.value = props.departments
     }
   } else if (action === 'handle') draft.value = { status: 1, handleRemark: '' }
@@ -126,7 +126,7 @@ const fields = computed(() => {
 const detailFields = computed(() => {
   if (kind === 'messages') return [
     ['guestName', '姓名'], ['maskedPhone', '联系电话'], ...(draft.value.phone ? [['phone', '完整电话']] : []), ['company', '公司名称'],
-    ['productName', '咨询产品'], ['content', '留言内容'], ['status', '状态'], ['sourceType', '来源'],
+    ['productName', '咨询产品'], ['content', '留言内容'], ['status', '状态'], ['sourceType', '来源'], ['sourcePage', '来源页面'],
     ...(draft.value.submitIp ? [['submitIp', '提交 IP']] : []),
     ['createTime', '提交时间'], ['handleByName', '处理人'], ['handleTime', '处理时间'], ['handleRemark', '处理备注'],
   ]
@@ -142,6 +142,11 @@ function uploadBusy(value) { uploads.value += value ? 1 : -1 }
 async function uploadAvatar(event) {
   const selected = event.target.files[0]
   if (!selected || busy.value) return
+  if (selected.size > 2 * 1024 * 1024) {
+    failure.value = '头像文件不能超过 2MB。'
+    event.target.value = ''
+    return
+  }
   const body = new FormData()
   body.set('file', selected)
   uploadBusy(true)
@@ -195,8 +200,8 @@ async function save() {
       await adminApi(path + '/dataScope', { method: 'PUT', body: { roleId: id, dataScope: draft.value.dataScope, deptIds: draft.value.deptIds } })
     } else if (action === 'handle') {
       const { status, handleRemark } = draft.value
-      if (ids.length === 1) await adminApi(recordPath + '/handling', { method: 'PUT', body: { status, handleRemark, version: row.version } })
-      else await adminApi(path + '/batch-handle', { method: 'POST', body: { status, handleRemark, items: props.rows.map(item => ({ id: item.id, version: item.version })) } })
+      if (ids.length === 1) await adminApi(recordPath + '/handling', { method: 'PUT', body: { status, handleRemark } })
+      else await adminApi(path + '/batch-handle', { method: 'POST', body: { status, handleRemark, items: ids.map(id => ({ id })) } })
     } else if (action === 'import') {
       if (!file.value) throw new Error('请选择导入文件。')
       const body = new FormData()

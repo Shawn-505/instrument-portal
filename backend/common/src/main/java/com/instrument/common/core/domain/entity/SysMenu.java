@@ -17,6 +17,11 @@ import com.instrument.common.core.domain.BaseEntity;
  */
 public class SysMenu extends BaseEntity
 {
+    public boolean requiresSuperAdmin()
+    {
+        return "system/dept/index".equals(component) || "/system/dept/index".equals(component);
+    }
+
     private static final long serialVersionUID = 1L;
 
     /** 菜单ID */

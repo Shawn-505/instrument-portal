@@ -12,9 +12,9 @@ import com.instrument.portal.domain.VisitorMessage;
 public interface VisitorMessageMapper
 {
     String COLUMNS = """
-        m.id, m.guest_name, m.phone_ciphertext, m.masked_phone, m.company, m.product_id, m.product_name,
-        m.source_type, m.submit_ip, m.content, m.privacy_version, m.dept_id, m.status, m.handle_remark,
-        m.handle_by, u.nick_name as handle_by_name, m.handle_time, m.version, m.create_time
+        m.id, m.guest_name, m.mobile as phone_ciphertext, m.masked_phone, m.company, m.product_id, m.product_name,
+        m.source_page, m.submit_ip, m.content, m.status, m.handle_remark,
+        u.id as handle_by, coalesce(u.nickname, m.handle_by) as handle_by_name, m.handle_time, m.create_time
         """;
 
     String FILTER = """
@@ -24,26 +24,20 @@ public interface VisitorMessageMapper
         <if test="query.status != null">and m.status = #{query.status}</if>
         <if test="query.start != null">and m.create_time &gt;= #{query.start}</if>
         <if test="query.end != null">and m.create_time &lt; #{query.end}</if>
-        ${query.params.dataScope}
         """;
 
-    @Select("""
-        select exists(select 1 from sys_dept where dept_id = #{id} and status = '0' and del_flag = '0')
-        """)
-    boolean validDepartment(@Param("id") long id);
-
     @Insert("""
-        insert into portal_message (guest_name, phone_ciphertext, phone_lookup, masked_phone, company,
-            product_id, product_name, source_type, submit_ip, content, privacy_version, dept_id,
+        insert into portal_message (guest_name, mobile, phone_lookup, masked_phone, company,
+            product_id, product_name, source_page, submit_ip, content,
             create_time, update_time)
         values (#{item.guestName}, #{item.phoneCiphertext}, #{item.phoneLookup}, #{item.maskedPhone}, #{item.company},
-            #{item.productId}, #{item.productName}, #{item.sourceType}, #{item.submitIp}, #{item.content},
-            #{item.privacyVersion}, #{item.deptId}, utc_timestamp(6), utc_timestamp(6))
+            #{item.productId}, #{item.productName}, #{item.sourcePage}, #{item.submitIp}, #{item.content},
+            utc_timestamp(6), utc_timestamp(6))
         """)
     void insert(@Param("item") MessageSubmission item);
 
     @Select("<script>select " + COLUMNS + """
-        from portal_message m left join sys_user u on u.user_id = m.handle_by where m.del_flag = '0'
+        from portal_message m left join sys_user u on u.username = m.handle_by where m.del_flag = '0'
         """ + FILTER + """
         order by m.create_time desc, m.id desc
         <if test="limit != null">limit #{limit} offset #{offset}</if>
@@ -55,35 +49,34 @@ public interface VisitorMessageMapper
     long count(@Param("query") MessageQuery query);
 
     @Select("select " + COLUMNS + """
-        from portal_message m left join sys_user u on u.user_id = m.handle_by
-        where m.id = #{id} and m.del_flag = '0' ${query.params.dataScope}
+        from portal_message m left join sys_user u on u.username = m.handle_by
+        where m.id = #{id} and m.del_flag = '0'
         """)
-    VisitorMessage detail(@Param("query") MessageQuery query, @Param("id") long id);
+    VisitorMessage detail(@Param("id") long id);
 
     @Select("""
-        select m.version from portal_message m where m.id = #{id} and m.del_flag = '0'
-        ${query.params.dataScope} for update
+        select id from portal_message where id = #{id} and del_flag = '0' for update
         """)
-    Long lockVersion(@Param("query") MessageQuery query, @Param("id") long id);
+    Long lockMessage(@Param("id") long id);
 
     @Update("""
         <script>
         update portal_message
         <set>
             <if test="status != null">
-                status = #{status}, handle_by = #{operatorId}, handle_time = utc_timestamp(6),
+                status = #{status}, handle_by = #{operator}, handle_time = utc_timestamp(6),
             </if>
             <if test="remark != null">handle_remark = #{remark},</if>
-            version = version + 1, update_by = #{operator}, update_time = utc_timestamp(6)
+            update_by = #{operator}, update_time = utc_timestamp(6)
         </set>
-        where id = #{id} and version = #{version} and del_flag = '0'
+        where id = #{id} and del_flag = '0'
         </script>
         """)
-    int handle(@Param("id") long id, @Param("version") long version, @Param("status") Integer status,
-        @Param("remark") String remark, @Param("operatorId") long operatorId, @Param("operator") String operator);
+    void handle(@Param("id") long id, @Param("status") Integer status,
+        @Param("remark") String remark, @Param("operator") String operator);
 
     @Update("""
-        update portal_message set del_flag = '2', version = version + 1, update_by = #{operator},
+        update portal_message set del_flag = '2', update_by = #{operator},
             update_time = utc_timestamp(6) where id = #{id} and del_flag = '0'
         """)
     int delete(@Param("id") long id, @Param("operator") String operator);

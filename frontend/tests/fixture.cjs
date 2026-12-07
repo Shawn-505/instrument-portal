@@ -1,5 +1,5 @@
 const { randomBytes } = require('node:crypto')
-const bcrypt = require('C:/Users/shahao/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/bcryptjs')
+const bcrypt = require('bcryptjs')
 const password = 'Ui9!' + randomBytes(7).toString('hex')
 const editorPassword = 'Ed9!' + randomBytes(7).toString('hex')
 const forcedPassword = 'Fx9!' + randomBytes(7).toString('hex')

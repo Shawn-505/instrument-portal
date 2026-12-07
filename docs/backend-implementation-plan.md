@@ -26,8 +26,7 @@ flowchart LR
     AdminAPI --> Service
     Service --> MySQL[(MySQL 8)]
     Service --> Redis[(Redis)]
-    Service --> Storage[对象存储]
-    Storage --> CDN[图片 CDN]
+    Service --> Storage[服务器本地图片目录 portal-assets]
 ```
 
 使用一个应用、一个数据库和两个 API 访问面。管理接口复用系统鉴权，官网只开放明确列出的匿名路径和方法。网关转发时保留 `/api/admin` 和 `/api/public` 前缀，应用内的契约控制器直接处理请求。应用端口仅在服务网络监听。公网网关只转发官网允许的方法和路径。
@@ -38,7 +37,7 @@ flowchart LR
 | `framework` | 沿用 Spring Security、JWT 会话和若依权限框架，补齐请求期间的账号与权限检查 |
 | `system` | 沿用用户、角色、菜单、部门、字典、日志和 Excel 导入导出，适配账号及授权规则 |
 | 新增 `portal` | 按产品目录、文件和访客留言组织 Service、Mapper 和业务实体。由 `admin` 依赖，业务模块不依赖控制器 |
-| `instrument_portal_init.sql`（项目根目录） | 空库初始化脚本，含系统表、门户表与种子数据，一次执行完成初始化 |
+| `backend/sql/instrument_portal_init.sql` | 空库初始化脚本，含系统表、门户表与种子数据，一次执行完成初始化 |
 
 基础增删改查手写实现，复用若依分页和 Excel 工具（代码生成器模块已移除）。发布状态机、树移动和级联约束、数据权限、加密搜索与匿名写入由业务代码实现。
 
@@ -47,7 +46,7 @@ flowchart LR
 | 需求 | 本地基线与改造 |
 | --- | --- |
 | 分页和响应 | 若依 `TableDataInfo` 通过 `rows` 返回列表，需求使用 `data`。保留内部 PageHelper，控制器统一用项目响应。前端登录、用户信息、菜单、列表一并验收 |
-| 主键和审计字段 | 新业务表使用 `id BIGINT` 及四个审计字段。若依系统表已有 `user_id`、`role_id` 等专用主键，方案暂按保留原名，需要确认是否按物理表字段验收 |
+| 主键和审计字段 | 表主键统一为 `id BIGINT`，每张表保留四个审计字段。关联表同时保留原有关系字段的组合唯一约束。见[数据库字段说明](admin-database-field-spec.md) |
 | 用户账号 | 创建后不可改名。若依查重 SQL 过滤已删除账号，需将查重范围改为全部账号，并用数据库唯一索引托底。创建、编辑和导入共用账号、部门、启用角色、密码强度校验。至少分配一个启用角色 |
 | 登录和密码 | 使用若依登录验证码、BCrypt 和 Redis 会话。执行 8–20 位及四类取三的服务端校验。管理员重置后设置强制改密标志并使旧会话失效。下一次登录只允许改密、退出和必要的会话接口。改密成功后撤销原凭证并签发新会话或要求重新登录 |
 | 权限及时生效 | 本地 `SysRoleController.edit` 已触发部分在线权限刷新，`dataScope`、`changeStatus` 是独立路径。首版在每次管理请求鉴权前按用户 ID 加载当前账号、有效角色、权限和数据范围。检查会话凭证版本，账号已停用、删除或密码版本不一致则返回 401，并删除该会话。管理列表与导出的可选字段也由权限控制。这样覆盖角色解绑、角色或菜单停用、数据范围修改和多端会话 |
@@ -55,7 +54,7 @@ flowchart LR
 | 动态菜单 | 保持若依目录、页面、按钮类型 M/C/F。同级名称及非空权限标识唯一。添加、移动和删除校验父子关系及环路。隐藏菜单保留已授权路由访问，停用菜单立即撤销关联入口及权限。建议停用目录时整条分支失效 |
 | 数据范围 | 复用若依五种范围，全部、自定义部门、本部门、本部门及以下、仅本人。建议仅合并授予当前操作权限的启用角色，按并集限定记录。列表、详情、修改、批量操作和导出共用范围规则 |
 
-后台首版初始化超级管理员、运营、内容编辑、客服、只读五种权限模板。运营管理分类及产品，并拥有上、下架权。内容编辑可编辑产品和图片，产品编辑权限与发布权限独立。客服默认只进入访客模块。联系方式明文读取、导出和留言删除用独立权限，按岗位分配。只读权限允许页面查询，明文联系方式另由专门权限控制。对留言范围，建议业务确认归属部门作为入库默认值，首次使用前录入该部门。文档里的“仅本人”按创建者解释，匿名留言的创建者为空，分到个人后的可见规则需单独确认。
+后台首版初始化超级管理员、运营、内容编辑、客服、只读五种权限模板。运营管理分类及产品，并拥有上、下架权。内容编辑可编辑产品和图片，产品编辑权限与发布权限独立。客服默认只进入访客模块。访客留言使用共享收件箱，查询和处理由留言操作权限控制。联系方式明文读取、导出和留言删除用独立权限，按岗位分配。只读角色可查询留言，明文联系方式另由专门权限控制。
 
 ## 4 数据模型
 
@@ -63,11 +62,11 @@ flowchart LR
 
 | 表 | 关键字段 | 约束与索引 |
 | --- | --- | --- |
-| `portal_category` | `id, parent_id, name, node_type, order_num, icon, cover_asset_id, status, remark, del_flag` | 根的 `parent_id=0`。有效节点同父同名唯一。索引 `(parent_id, del_flag, order_num, create_time, id)`。用生成列或等价方案实现软删除后的有效名称唯一 |
-| `portal_product` | `id, category_id, name, sub_title, main_asset_id, sort_num, status, published_at, unpublished_at, remark, version, del_flag` | 索引覆盖分类与状态、后台创建时间和官网排序。有效产品同分类重名时按需求提示并确认。按名称的包含匹配首版走限定条件查询，实际数据量增长后用慢查询结果决定是否引入搜索索引 |
+| `portal_category` | `id, parent_id, category_name, node_type, order_num, icon, cover_image, status, remark, del_flag` | 根的 `parent_id=0`。有效节点同父同名唯一。索引 `(parent_id, del_flag, order_num, create_time, id)`。生成列实现软删除后的有效名称唯一，封面以文件名关联图片资源 |
+| `portal_product` | `id, category_id, name, sub_title, product_image, sort_num, status, published_at, unpublished_at, remark, version, del_flag` | 主图以文件名关联图片资源。索引覆盖分类与状态、后台创建时间和官网排序。产品重名按需求提示并确认。按名称的包含匹配首版走限定条件查询 |
 | `portal_product_image` | `id, product_id, asset_id, order_num, del_flag` | 按产品及顺序读取。新增、替换、删除、重排和产品版本更新放在同一事务内 |
-| `portal_asset` | `id, object_key, purpose, mime_type, size_bytes, state, uploader_id, del_flag` | 对象键唯一。上传和绑定分开。业务引用保存资源 ID，公开响应由服务生成 URL。未绑定文件按生命周期清理，共享资源须确认引用为零后清理 |
-| `portal_message` | `id, guest_name, phone_ciphertext, phone_lookup, company, product_id, product_name, source_type, submit_ip, content, privacy_version, dept_id, status, handle_remark, handle_by, handle_time, version, del_flag` | 提交时间用 `create_time`。索引覆盖 `(dept_id, status, del_flag, create_time, id)`、`(phone_lookup, create_time)`。产品名保存提交时的快照，产品改名或撤下后咨询记录仍可读 |
+| `portal_asset` | `id, object_key, purpose, mime_type, size_bytes, state, uploader_id, del_flag` | 文件名唯一。上传和绑定分开。分类封面和产品主图保存文件名，详情图保存资源 ID，公开响应由服务生成 URL。产品删除时，将失去最后一个有效引用的主图和详情图标记为 `DELETE_PENDING`，提交后删除文件和资源记录，失败时由后台重试。下架产品保留图片 |
+| `portal_message` | `id, guest_name, mobile, phone_lookup, masked_phone, company, product_id, product_name, source_page, submit_ip, content, status, handle_remark, handle_by, handle_time, del_flag` | 提交时间用 `create_time`。`mobile` 保存加密电话，`handle_by` 保存处理人账号。索引覆盖 `(del_flag, status, create_time, id)`、`(phone_lookup, create_time)`。产品名保存提交时的快照 |
 | `portal_catalog_revision` | `id, revision` 及审计字段 | 保留一行公开目录版本。在分类和产品事务内更新，供缓存键与刷新判断使用。分类移动、重排及关联校验可借同一行在事务内串行化 |
 | `portal_product_status_log` | `id, product_id, before_status, after_status, operator_id, create_time` 及其余通用审计字段 | 在状态事务中记录，按产品及时间查询。沿用若依操作日志记录用户等后台行为 |
 
@@ -78,7 +77,7 @@ flowchart LR
 1. **分类树。** 节点仅有目录 M 和分类 C，层级最多三级。C 必须保持叶子，可挂产品，M 可以分组。树节点状态为启用 0、停用 1。移动时校验目标父节点存在且类型允许、目标不在自身子树、移动后的整个子树未超深、目标同级无重名。拖拽提交目标父节点和同级有序 ID 集，后端在事务中重排受影响同级，未重排时同序号按创建时间及 ID 稳定排序。
 2. **分类删除。** 默认有子节点或产品就拒绝，返回依赖情况。若产品方采用文档允许的级联方式，提供显式确认入口，在同一事务锁定并重新检查所有依赖。仍有上架产品时要求先下架，避免通过级联绕过发布权限和状态约束。
 3. **产品状态。** 新建固定为草稿 0，已上架 1，已下架 2。上架动作接受草稿或已下架，检查名称 2–100 字、类型有效的 C 分类和有效主图，成功写入上架时间。下架只接受已上架，写入下架时间。删除只接受草稿或已下架，关联详情图记录一并删除。状态由独立动作改变，编辑接口排除状态字段。编辑和状态动作按版本号更新，批量删除先验证全部记录的范围及状态后再提交。
-4. **产品图片。** 主图 1 张，详情图 0–20 张，分类封面可选。JPG/PNG 单张最多 5 MB，服务端读取实际文件类型。每次请求上传一张，获得资源 ID 后把有序资源列表随产品表单提交。上传新图不覆盖旧对象，提交失败时旧关联继续有效。官网详情无详情图时返回空数组。
+4. **产品图片。** 主图 1 张，详情图 0–20 张，分类封面可选。JPG/PNG 单张最多 5 MB，服务端读取实际文件类型。每次请求上传一张，获得资源 ID 后把有序资源列表随产品表单提交。上传新图生成新文件，提交失败时旧关联继续有效。官网详情无详情图时返回空数组。
 5. **官网查询。** 可见条件统一为已上架、产品未删除、归属分类及所有祖先均启用且未删除。停用父节点只改变公开可见性，原有产品状态继续保留。本规则同时用于列表、搜索、首页、详情及相关产品。公开产品按 `sort_num` 升序、`published_at` 倒序、`id` 倒序。父分类查询包含启用的后代分类。详情返回完整分类路径，同分类相关产品最多四个，排除当前产品。
 6. **首页。** 按启用的一级节点输出分组。建议首版每组取最新上架四个可见产品，无可见产品的组省略。顶栏仍由前端固定栏目，产品下拉取公开三级树的前两级，产品中心导航使用完整树。
 
@@ -86,9 +85,9 @@ flowchart LR
 
 MySQL 是公开数据的来源。分类、产品、图片顺序变更在各自事务中推进目录版本，事务回滚时版本和业务数据共同回滚。分类树、首页和详情在 Redis 按版本缓存 30 秒，列表及关键字查询直接读库。提交后的请求读取新版本，旧键不再命中并在 TTL 内清理。缓存不可用时回源数据库。
 
-本地联调将门户图片存入独立目录，通过鉴权预览接口或关联可见性检查后的公开接口读取。源文件不会经通用 `/profile/**` 路由提供。生产对象存储及 CDN 待部署环境确定。
+联调和生产均将门户图片存入服务器本地的 `portal-assets` 目录。后台通过授权预览接口读取，官网接口按关联可见性返回图片。部署容器时为该目录挂载持久磁盘。
 
-官网动态 API 和页面首版走源站验证，页面/CDN 如需缓存，约定主动失效以及最长 30 秒的兜底 TTL。1 分钟的验收口径覆盖数据库提交到官网真实请求返回，5 分钟是文档的缓存上限。产品下架后的旧地址返回 404，错误数据提供前端可识别的下架原因。分类停用的旧地址返回分类不可用，前端引导回产品中心。草稿及后台备注等管理数据不进入公开响应。对象存储使用独立访问策略，未发布图片由管理端授权访问。发布后的 CDN 图片 URL 撤回范围由产品方确认。
+官网动态 API 和页面首版走源站验证，页面/CDN 如需缓存，约定主动失效以及最长 30 秒的兜底 TTL。1 分钟的验收口径覆盖数据库提交到官网真实请求返回，5 分钟是文档的缓存上限。产品下架后的旧地址返回 404，错误数据提供前端可识别的下架原因。分类停用的旧地址返回分类不可用，前端引导回产品中心。草稿及后台备注等管理数据不进入公开响应。未发布图片由管理端授权访问。
 
 ## 6 访客留言
 
@@ -134,7 +133,7 @@ flowchart LR
 | `GET /products` | 接收 `categoryId, keyword, pageNum`，返回卡片与 `total`，分类名称和当前筛选可由分类树得出 |
 | `GET /products/{id}` | 产品名、副标题、主图、按序详情图、完整分类路径和相关产品。已下架和分类不可用使用约定错误原因 |
 | `GET /messages/captcha` | 验证码挑战 ID、图片及过期时间，关闭 HTTP 缓存 |
-| `POST /messages` | `guestName, phone, company, productId, productName, content, captchaId, captchaCode, privacyAccepted, privacyVersion`，成功返回提交结果 |
+| `POST /messages` | `guestName, phone, company, productId, productName, content, captchaId, captchaCode, privacyAccepted`，成功返回提交结果 |
 
 ### 管理接口
 
@@ -143,7 +142,7 @@ flowchart LR
 | 资源 | 方法与路径 | 用途 |
 | --- | --- | --- |
 | 会话 | `POST /login`、`POST /logout`、`GET /captchaImage`、`GET /getInfo`、`GET /getRouters` | 登录、权限及动态菜单，另沿用或适配若依改密接口 |
-| 系统 | `/system/user`、`/system/role`、`/system/menu` | 用户与导入导出、角色与数据范围、动态菜单。用户和角色各自提供业务部门树。角色关联用户通过用户列表按 `roleId` 分页查询 |
+| 系统 | `/system/user`、`/system/role`、`/system/menu`、`/system/dept` | 用户与导入导出、角色与数据范围、动态菜单。内置超级管理员维护部门树，用户和角色各自提供部门选择入口。角色关联用户通过用户列表按 `roleId` 分页查询 |
 | 分类 | `GET /catalog/categories/tree`、`POST /catalog/categories`、`PUT /catalog/categories/{id}`、`DELETE /catalog/categories/{id}` | 分组、搜索树节点及基础维护 |
 | 分类动作 | `PUT /catalog/categories/{id}/status`、`PUT /catalog/categories/{id}/position` | 启停及移动重排 |
 | 产品 | `GET /catalog/products`、`GET /catalog/products/{id}`、`POST /catalog/products`、`PUT /catalog/products/{id}`、`DELETE /catalog/products/{id}` | 分页按名称、分类、上架状态及创建日期筛选，编辑含图片顺序与版本号 |
@@ -163,9 +162,9 @@ flowchart LR
 | 3 产品最小闭环 | 分类树、图片上传、产品 CRUD、上下架、公开列表详情、目录版本 | 后台发布后官网可查，下架和父分类停用后公开入口按时更新 |
 | 4 留言最小闭环 | 验证码、双维度限流、加密入库、客服列表、详情及处理 | 官网可匿名提交，客服能按授权闭环处理，重复提交只入库一次 |
 | 5 权限和边界补齐 | 完善系统账号及会话适配、部门范围、拖拽、批量、首页分组、导入导出和预览 | 两个登录终端验证权限及时生效，批量和导出遵循同一范围 |
-| 6 部署及验收 | 区分 dev/test/prod，配置内外网 HTTPS、对象存储和图片 CDN，执行迁移和烟测 | 提交运行手册、环境变量清单、DB 初始化与迁移脚本、联调账号和验收记录 |
+| 6 部署及验收 | 区分 dev/test/prod，配置内外网 HTTPS 和图片持久目录，执行迁移和烟测 | 提交运行手册、环境变量清单、DB 初始化与迁移脚本、联调账号和验收记录 |
 
-运行环境只需交付一个后端 JAR 及 MySQL、Redis、对象存储连接。生产使用独立密钥、关闭若依示例入口、调试文档和公开数据库监控，替换初始管理凭据。构建门槛建议为 Maven `clean verify`。测试覆盖数据库事务、Redis 原子操作和接口权限，集成环境使用 MySQL 8 与 Redis。部署前备份数据库并验证能恢复，回滚应用时检查上一版本能兼容已执行的表结构。运维观察登录失败、API 错误率、缓存回源、提交限流和导出事件。
+运行环境只需交付一个后端 JAR、MySQL 与 Redis 连接，以及可写的本地图片持久目录。生产使用独立密钥、关闭若依示例入口、调试文档和公开数据库监控，替换初始管理凭据。构建门槛建议为 Maven `clean verify`。测试覆盖数据库事务、Redis 原子操作和接口权限，集成环境使用 MySQL 8 与 Redis。部署前备份数据库并验证能恢复，回滚应用时检查上一版本能兼容已执行的表结构。运维观察登录失败、API 错误率、缓存回源、提交限流和导出事件。
 
 ## 9 最小验收用例
 
@@ -173,7 +172,7 @@ flowchart LR
 | --- | --- |
 | 用户停用和权限撤销 | 停用账号前取得有效会话，操作后同一会话的下一次后台请求返回 401。撤销上架按钮权限后，原会话访问上架接口返回 403 |
 | 重置密码和账号保护 | 重置后旧会话无效，新凭证首次登录必须改密。删除账号后重建同名失败，普通管理员不能修改受保护账号 |
-| 数据范围和导出 | 部门 A 的客服不能通过详情、批量或导出取得部门 B 的留言。仅具备列表权限的用户看不到明文电话 |
+| 留言权限和导出 | 不同部门的客服可按各自的操作权限访问同一收件箱。仅具备列表权限的用户看不到明文电话 |
 | 分类约束 | 禁止同级重名、循环移动、在 C 节点下建子节点及把子树移至超过三级的位置。移动失败后同级顺序保持一致 |
 | 发布联动 | 上架后 1 分钟内首页、分类页、搜索和详情查询一致。下架后列表和推荐移除、旧详情显示下架。停用父类后子树整体消失，重新启用后仅原本已上架的产品恢复 |
 | 状态和图片 | 无主图不能上架，已上架产品不能直接删除，主图和详情图规格正确。替换或重排后官网顺序一致，上传或保存失败时原展示继续有效 |
@@ -185,11 +184,10 @@ flowchart LR
 
 | 决策 | 当前建议及影响 |
 | --- | --- |
-| 若依原表字段名 | 系统表沿用上游字段，业务表遵循统一 `id`。如验收要求系统表也物理改名，需要新增 SQL、Mapper 和框架回归工作 |
-| 部门与数据范围 | 优先使用若依部门树，确认是否需对接外部组织系统。明确匿名留言默认归属部门、数据范围适用的业务资源和多角色并集规则 |
+| 部门与数据范围 | 优先使用若依部门树，确认是否需对接外部组织系统。明确数据范围适用的业务资源和多角色并集规则 |
 | 电话查询 | 已确认使用规范化后的完整号码精确匹配。联系方式查看权限同时适用于按电话查询 |
 | 咨询产品与来源 | 已确认预填名称可编辑，最多 100 字。数据库保留提交时的文本及有效产品 ID |
-| 角色模板 | 已确认客服默认仅有本部门留言查询和处理权限，明文电话、导出、删除单独授权。只读模板覆盖产品分类、产品和留言 |
+| 角色模板 | 客服默认有共享收件箱的留言查询和处理权限，明文电话、导出、删除单独授权。只读模板覆盖产品分类、产品和留言 |
 | 运维审计 | 已确认保留操作日志和登录日志的写入与分页查询，移除两组日志导出入口 |
 | 发布时效与图片 | 按所有动态页面保存后 1 分钟内更新设计，缓存正常时主动刷新。文档另有“即时”表述，需明确是否要求旧地址在成功响应后的第一次请求立即失效，以及 CDN 图片原链接是否纳入撤回 |
 | 内容编辑的发布边界 | 文档允许编辑已上架产品，修改后官网同步更新。若运营要求所有对外变更经过审核，应把产品草稿版本与已发布版本分开，会增加数据模型和联调范围 |
@@ -200,5 +198,5 @@ flowchart LR
 
 - [后台管理端需求说明书](后台管理端需求说明书.docx)，重点见 2.2–2.5、3–7 章。
 - [仪表设备公司主页需求说明书](仪表设备公司主页需求说明书.docx)，重点见 2.7、3.3、4 和 6 章。
-- [后端 Maven 配置](../backend/pom.xml)、[数据库初始化脚本](../instrument_portal_init.sql)。
+- [后端 Maven 配置](../backend/pom.xml)、[数据库初始化脚本](../backend/sql/instrument_portal_init.sql)。
 - [用户映射](../backend/system/src/main/resources/mapper/system/SysUserMapper.xml)、[角色入口](../backend/admin/src/main/java/com/instrument/web/controller/api/AdminRoleController.java)、[会话鉴权](../backend/framework/src/main/java/com/instrument/framework/security/filter/JwtAuthenticationTokenFilter.java)、[分页对象](../backend/common/src/main/java/com/instrument/common/core/page/TableDataInfo.java)。

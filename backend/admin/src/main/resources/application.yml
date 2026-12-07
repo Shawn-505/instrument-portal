@@ -11,7 +11,10 @@ instrument:
   # 获取ip地址开关
   addressEnabled: false
   # 验证码类型 math 数字计算 char 字符验证
-  captchaType: math
+  captchaType: char
+  # 允许跨域的来源（逗号分隔）。默认同源部署（Caddy/vite 代理），无需配置
+  cors:
+    allowed-origins: ${INSTRUMENT_CORS_ORIGINS:}
 
 portal:
   messages:
@@ -46,6 +49,8 @@ logging:
 # 用户配置
 user:
   password:
+    # 管理员重置密码和批量导入新用户使用的初始密码，留空时使用 123456
+    initial-password: ${INSTRUMENT_INITIAL_PASSWORD:}
     # 密码最大错误次数
     maxRetryCount: 5
     # 密码锁定时间（默认10分钟）
@@ -119,12 +124,13 @@ pagehelper:
   supportMethodsArguments: true
   params: count=countSql
 
-# Springdoc配置
+# Springdoc配置（默认关闭，开发环境可用环境变量开启）
 springdoc:
   api-docs:
+    enabled: ${INSTRUMENT_API_DOCS:false}
     path: /v3/api-docs
   swagger-ui:
-    enabled: true
+    enabled: ${INSTRUMENT_SWAGGER:false}
     path: /swagger-ui.html
     tags-sorter: alpha
 
@@ -134,12 +140,3 @@ referer:
   enabled: false
   # 允许的域名列表
   allowed-domains: localhost,127.0.0.1
-
-# 防止XSS攻击
-xss:
-  # 过滤开关
-  enabled: true
-  # 排除链接（多个用逗号分隔）
-  excludes: /system/notice
-  # 匹配链接
-  urlPatterns: /system/*,/monitor/*,/tool/*

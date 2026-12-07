@@ -3,15 +3,22 @@ package com.instrument.portal.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.instrument.common.config.InstrumentConfig;
@@ -26,11 +33,14 @@ public class PortalAssetService
     private static final Logger log = LoggerFactory.getLogger(PortalAssetService.class);
 
     private final AssetMapper assets;
+    private final ApplicationEventPublisher events;
     private final String storagePath;
 
-    public PortalAssetService(AssetMapper assets, @Value("${portal.assets.storage-path:}") String storagePath)
+    public PortalAssetService(AssetMapper assets, ApplicationEventPublisher events,
+            @Value("${portal.assets.storage-path:}") String storagePath)
     {
         this.assets = assets;
+        this.events = events;
         this.storagePath = storagePath;
     }
 
@@ -84,12 +94,57 @@ public class PortalAssetService
     public Resource content(PortalAsset asset) throws IOException
     {
         Path path = assetPath(asset.objectKey(), false);
-        if (!Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
         {
             throw new ApiException(404, "NOT_FOUND", "图片文件不存在");
         }
         return new FileSystemResource(path);
     }
+
+    void queueUnreferencedProductImages(Set<Long> ids, String operator)
+    {
+        if (!ids.isEmpty() && assets.markUnreferencedForDeletion(ids, operator) > 0)
+        {
+            events.publishEvent(new ProductImagesQueued(Set.copyOf(ids)));
+        }
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void deleteProductImagesAfterCommit(ProductImagesQueued event)
+    {
+        deleteFiles(assets.findPendingDeletion(event.ids()));
+    }
+
+    @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
+    public void retryPendingImageDeletion()
+    {
+        deleteFiles(assets.findPendingDeletion(null));
+    }
+
+    private void deleteFiles(List<PortalAsset> pending)
+    {
+        for (PortalAsset asset : pending)
+        {
+            try
+            {
+                Path path = assetPath(asset.objectKey(), false);
+                if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))
+                {
+                    throw new IOException("图片路径指向目录");
+                }
+                Files.deleteIfExists(path);
+            }
+            catch (IOException | RuntimeException error)
+            {
+                log.warn("清理图片 {} 失败，将重试", asset.id(), error);
+                continue;
+            }
+            assets.deletePending(asset.id(), asset.objectKey());
+        }
+    }
+
+    record ProductImagesQueued(Set<Long> ids) {}
 
     private Path assetPath(String key, boolean createDirectory) throws IOException
     {
@@ -98,7 +153,7 @@ public class PortalAssetService
             throw new ApiException(404, "NOT_FOUND", "图片资源不可用");
         }
         Path profile = Path.of(InstrumentConfig.getProfile()).toAbsolutePath().normalize();
-        Path root = storagePath.isBlank() ? profile.resolveSibling("portal-objects")
+        Path root = storagePath.isBlank() ? profile.resolveSibling("portal-assets")
             : Path.of(storagePath).toAbsolutePath().normalize();
         if (root.startsWith(profile))
         {

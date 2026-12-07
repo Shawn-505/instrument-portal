@@ -1,0 +1,158 @@
+name: instrument-portal
+
+x-logging: &rotated-logs
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    logging: *rotated-logs
+    command: ["--character-set-server=utf8mb4", "--default-time-zone=+08:00"]
+    environment:
+      MYSQL_DATABASE: instrument_portal
+      MYSQL_USER: instrument_app
+      MYSQL_PASSWORD: "${MYSQL_APP_PASSWORD:?set MYSQL_APP_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - type: bind
+        source: ./backend/sql/instrument_portal_init.sql
+        target: /docker-entrypoint-initdb.d/001-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mysql --protocol=TCP -h 127.0.0.1 -u"$$MYSQL_USER"
+          --password="$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" -Nse 'SELECT 1'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    logging: *rotated-logs
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+    command:
+      - sh
+      - -ec
+      - exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  backend:
+    image: "${APP_IMAGE:-instrument-portal-backend:local}"
+    build:
+      context: ./backend/admin/target
+      dockerfile: ../../Dockerfile
+    restart: unless-stopped
+    logging: *rotated-logs
+    stop_grace_period: 30s
+    mem_limit: 2g
+    environment:
+      SPRING_PROFILES_ACTIVE: druid,prod
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/config/application-prod.yml
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Shanghai -XX:MaxRAMPercentage=60"
+      APP_JDBC_URL: "jdbc:mysql://mysql:3306/instrument_portal?serverTimezone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true"
+      APP_DB_USER: instrument_app
+      APP_DB_PASSWORD: "${MYSQL_APP_PASSWORD:?set MYSQL_APP_PASSWORD}"
+      APP_REDIS_HOST: redis
+      APP_REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+      APP_JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}"
+      INSTRUMENT_INITIAL_PASSWORD: "${INSTRUMENT_INITIAL_PASSWORD:-}"
+      APP_MESSAGE_ENCRYPTION_KEY: "${MESSAGE_ENCRYPTION_KEY:?set MESSAGE_ENCRYPTION_KEY}"
+      APP_MESSAGE_LOOKUP_KEY: "${MESSAGE_LOOKUP_KEY:?set MESSAGE_LOOKUP_KEY}"
+      INSTRUMENT_LOG_DIR: /home/instrument/logs
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - type: bind
+        source: ./config/application-prod.yml
+        target: /app/config/application-prod.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/uploads
+        target: /var/lib/instrument/uploads
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/portal-assets
+        target: /var/lib/instrument/portal-assets
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/logs
+        target: /home/instrument/logs
+        bind:
+          create_host_path: false
+    networks: [edge, data]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1:8080/api/public/categories | grep -q '\"code\":200'"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 45s
+
+  gateway:
+    image: caddy:2-alpine
+    profiles: [public]
+    restart: unless-stopped
+    logging: *rotated-logs
+    environment:
+      SITE_DOMAIN: "${SITE_DOMAIN:-portal.example.com}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./gateway
+        target: /etc/caddy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./frontend/dist
+        target: /srv
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  edge:
+  data:
+    internal: true

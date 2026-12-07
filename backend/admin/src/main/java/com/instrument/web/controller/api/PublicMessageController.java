@@ -55,14 +55,13 @@ public class PublicMessageController
     @GetMapping("/captcha")
     public ApiResponse<Challenge> captcha(HttpServletRequest request) throws IOException
     {
-        gate.limitCaptcha(messages.ipKey(request.getRemoteAddr()), captchaRequestsPerMinute);
         String id = UUID.randomUUID().toString();
         String answer = captcha.createText();
+        gate.challenge(messages.ipKey(request.getRemoteAddr()), id, answer, captchaRequestsPerMinute);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(captcha.createImage(answer), "png", bytes);
-        gate.challenge(id, answer);
         return ApiResponse.ok(new Challenge(id, "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes.toByteArray()),
-            MessageGate.CAPTCHA_SECONDS, messages.privacyVersion()));
+            MessageGate.CAPTCHA_SECONDS));
     }
 
     @PostMapping
@@ -70,20 +69,19 @@ public class PublicMessageController
     {
         Long product = body.productId() == null ? null : ApiIds.parse(body.productId());
         messages.submit(new VisitorMessageService.Submission(body.guestName(), body.phone(), body.company(),
-            product, body.productName(), body.content(), body.captchaId(), body.captchaCode(), body.privacyVersion()),
+            product, body.productName(), body.content(), body.captchaId(), body.captchaCode()),
             request.getRemoteAddr());
         return ApiResponse.ok();
     }
 
-    public record Challenge(String captchaId, String imageDataUrl, int expiresIn, String privacyVersion)
+    public record Challenge(String captchaId, String imageDataUrl, int expiresIn)
     {
     }
 
     public record Submission(@NotBlank @Size(min = 2, max = 20) String guestName, @NotBlank @Size(max = 20) String phone,
         @Size(max = 50) String company, String productId, @Size(max = 100) String productName,
         @NotBlank @Size(min = 10, max = 500) String content, @NotBlank @Size(max = 100) String captchaId,
-        @NotBlank @Size(max = 16) String captchaCode, @NotNull @AssertTrue Boolean privacyAccepted,
-        @NotBlank @Size(max = 50) String privacyVersion)
+        @NotBlank @Size(max = 16) String captchaCode, @NotNull @AssertTrue Boolean privacyAccepted)
     {
     }
 }

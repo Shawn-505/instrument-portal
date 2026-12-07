@@ -140,7 +140,7 @@ class OpenApiContractTest
     {
         JsonNode schema = spec.at("/components/schemas/SubmitMessage");
         assertThat(values(schema.path("required"))).containsExactlyInAnyOrder(
-            "guestName", "phone", "content", "captchaId", "captchaCode", "privacyAccepted", "privacyVersion");
+            "guestName", "phone", "content", "captchaId", "captchaCode", "privacyAccepted");
         assertThat(values(schema.at("/properties/privacyAccepted/enum"))).containsExactly("true");
         assertThat(schema.at("/properties/guestName/minLength").asInt()).isEqualTo(2);
         assertThat(schema.at("/properties/guestName/maxLength").asInt()).isEqualTo(20);
@@ -154,7 +154,6 @@ class OpenApiContractTest
     {
         JsonNode submit = operation("/api/public/messages", "post");
         assertReason(submit, "400", "CAPTCHA_INVALID");
-        assertReason(submit, "400", "PRIVACY_VERSION_CHANGED");
         assertReason(submit, "409", "DUPLICATE_MESSAGE");
         assertReason(submit, "429", "RATE_LIMITED");
         assertThat(submit.at("/responses/429/headers/Retry-After/schema/minimum").asInt()).isEqualTo(1);

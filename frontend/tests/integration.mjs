@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createConnection } from 'node:net'
 import { randomBytes } from 'node:crypto'
+import { loadAccounts, saveAccounts } from './accounts.mjs'
 
 const base = 'http://127.0.0.1:5174'
-const accounts = JSON.parse(await readFile(new URL('./integration-accounts.json', import.meta.url), 'utf8'))
+const accounts = await loadAccounts()
 const results = []
 function mark(name) { results.push(name); console.log('PASS', name) }
 const memory = new Map()
@@ -133,7 +134,7 @@ const newPassword = 'Updated9!' + randomBytes(4).toString('hex')
 await api(adminPrefix + '/system/user/profile/updatePwd', 'PUT', { oldPassword: accounts.forced, newPassword }, forced.token)
 await api(adminPrefix + '/getInfo', 'GET', undefined, forced.token, 401)
 accounts.forced = newPassword
-await import('node:fs/promises').then(({writeFile}) => writeFile(new URL('./integration-accounts.json', import.meta.url), JSON.stringify(accounts)))
+await saveAccounts(accounts)
 mark('editor restrictions, forced password update and old session revocation')
 
 const { data: captcha } = await api(portal + '/messages/captcha')
@@ -141,7 +142,7 @@ assert.ok(captcha.imageDataUrl.startsWith('data:image/png;base64,'))
 const messagePath = adminPrefix + '/visitor/messages'
 const message = { guestName: '联调访客 ' + tag, phone: '139' + String(parseInt(tag,16)).padStart(8,'0'), company: '联调测试', productName, productId,
   content: '这是一条用于验收产品咨询流转的联调测试留言。', captchaId: captcha.captchaId,
-  captchaCode: await redisAnswer('portal_msg:{visitor}:captcha:' + captcha.captchaId), privacyAccepted: true, privacyVersion: captcha.privacyVersion }
+  captchaCode: await redisAnswer('portal_msg:{visitor}:captcha:' + captcha.captchaId), privacyAccepted: true }
 await api(portal + '/messages', 'POST', message)
 const messages = await api(messagePath + '?guestName=' + encodeURIComponent(message.guestName), 'GET', undefined, token)
 assert.equal(messages.total, 1)
@@ -151,7 +152,7 @@ assert.equal(row.productId, productId)
 const messageDetail = (await api(messagePath + '/' + row.id, 'GET', undefined, token)).data
 assert.equal(messageDetail.phone, message.phone)
 assert.equal(messageDetail.sourceType, 'PRODUCT_DETAIL')
-await api(messagePath + '/' + row.id + '/handling', 'PUT', { status: 1, handleRemark: '联调已处理', version: row.version }, token)
+await api(messagePath + '/' + row.id + '/handling', 'PUT', { status: 1, handleRemark: '联调已处理' }, token)
 assert.equal((await api(messagePath + '/' + row.id, 'GET', undefined, token)).data.status, 1)
 const file = await api(messagePath + '/export', 'POST', { guestName: message.guestName }, token)
 assert.ok(file.headers.get('content-type').includes('spreadsheetml'))

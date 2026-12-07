@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -15,6 +16,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,6 +33,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.instrument.common.annotation.Log;
 import com.instrument.common.core.domain.ApiPage;
+import com.instrument.common.core.redis.RedisCache;
 import com.instrument.common.core.domain.ApiResponse;
 import com.instrument.common.enums.BusinessType;
 import com.instrument.common.exception.ApiException;
@@ -48,13 +52,18 @@ public class CatalogProductController
     private static final String ADMIN = "/api/admin/catalog/products";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
+    private static final Logger log = LoggerFactory.getLogger(CatalogProductController.class);
+    private static final int PUBLIC_SEARCH_PER_MINUTE = 240;
+
     private final ProductService products;
     private final CatalogReadCache cache;
+    private final RedisCache redis;
 
-    public CatalogProductController(ProductService products, CatalogReadCache cache)
+    public CatalogProductController(ProductService products, CatalogReadCache cache, RedisCache redis)
     {
         this.products = products;
         this.cache = cache;
+        this.redis = redis;
     }
 
     @GetMapping(ADMIN)
@@ -143,12 +152,13 @@ public class CatalogProductController
     @GetMapping("/api/public/products")
     public ApiPage<Card> publicList(@RequestParam(required = false) String categoryId,
         @RequestParam(required = false) String keyword, @RequestParam(defaultValue = "1") int pageNum,
-        HttpServletResponse response)
+        HttpServletRequest request, HttpServletResponse response)
     {
         if (pageNum < 1 || keyword != null && keyword.length() > 100)
         {
             throw new ApiException(400, "BAD_REQUEST", "产品搜索条件无效");
         }
+        limitPublicSearch(request.getRemoteAddr());
         response.setHeader("Cache-Control", "no-store");
         var page = products.publicList(optionalId(categoryId), keyword == null ? null : keyword.trim(), pageNum);
         return ApiPage.ok(page.rows().stream().map(Card::from).toList(), page.total());
@@ -170,6 +180,29 @@ public class CatalogProductController
         return ApiResponse.ok(cache.get("home", new TypeReference<List<HomeGroup>>() {},
             () -> products.homeGroups().stream().map(group -> new HomeGroup(Long.toString(group.category().id()),
                 group.category().name(), group.products().stream().map(Card::from).toList())).toList()));
+    }
+
+    /**
+     * 公开搜索直查数据库，按 IP 做宽松限流防止穿透；Redis 不可用时放行，保持目录可浏览。
+     */
+    private void limitPublicSearch(String ip)
+    {
+        String key = "catalog_public_search_rate:" + ip;
+        long count;
+        try
+        {
+            count = redis.incrementWindow(key, 60);
+        }
+        catch (RuntimeException error)
+        {
+            log.warn("官网搜索限流不可用，放行请求");
+            return;
+        }
+        if (count > PUBLIC_SEARCH_PER_MINUTE)
+        {
+            throw new ApiException(429, "RATE_LIMITED", "搜索过于频繁，请稍后再试",
+                Map.of("retryAfter", Math.max(redis.getExpire(key), 1)));
+        }
     }
 
     private static ApiResponse<Map<String, Integer>> affected(int value)

@@ -1,5 +1,6 @@
 package com.instrument.framework.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -29,12 +30,21 @@ public class ResourcesConfig implements WebMvcConfigurer
     /**
      * 跨域配置
      */
+    @Value("${instrument.cors.allowed-origins:}")
+    private String allowedOrigins;
+
     @Bean
     public CorsFilter corsFilter()
     {
         CorsConfiguration config = new CorsConfiguration();
-        // 设置访问源地址
-        config.addAllowedOriginPattern("*");
+        // 仅放行显式配置的来源；默认同源部署（Caddy/vite 代理），不开放跨域
+        for (String origin : allowedOrigins.split(","))
+        {
+            if (!origin.isBlank())
+            {
+                config.addAllowedOriginPattern(origin.trim());
+            }
+        }
         // 设置访问源请求头
         config.addAllowedHeader("*");
         // 设置访问源请求方法

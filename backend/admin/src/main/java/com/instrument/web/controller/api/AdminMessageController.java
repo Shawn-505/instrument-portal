@@ -42,7 +42,6 @@ import com.instrument.common.utils.SecurityUtils;
 import com.instrument.portal.domain.MessageQuery;
 import com.instrument.portal.domain.VisitorMessage;
 import com.instrument.portal.service.VisitorMessageService;
-import com.instrument.portal.service.VisitorMessageService.VersionedId;
 
 @RestController
 @RequestMapping("/api/admin/visitor/messages")
@@ -86,7 +85,7 @@ public class AdminMessageController
     @Log(title = "留言详情", businessType = BusinessType.OTHER, isSaveRequestData = false, isSaveResponseData = false)
     public ApiResponse<Detail> detail(@PathVariable String id)
     {
-        VisitorMessage row = messages.detail(MessageQuery.scope(), ApiIds.parse(id));
+        VisitorMessage row = messages.detail(ApiIds.parse(id));
         boolean contact = SecurityUtils.hasPermi(CONTACT_PERMISSION);
         return ApiResponse.ok(Detail.from(row, contact ? messages.revealPhone(row) : null, contact));
     }
@@ -96,8 +95,8 @@ public class AdminMessageController
     @Log(title = "处理留言", businessType = BusinessType.UPDATE, isSaveRequestData = false)
     public ApiResponse<Map<String, Integer>> handle(@PathVariable String id, @Valid @RequestBody Handling request)
     {
-        return affected(messages.handle(MessageQuery.scope(), List.of(new VersionedId(ApiIds.parse(id), request.version())),
-            request.status(), request.handleRemark(), SecurityUtils.getUserId(), SecurityUtils.getUsername()));
+        return affected(messages.handle(List.of(ApiIds.parse(id)),
+            request.status(), request.handleRemark(), SecurityUtils.getUsername()));
     }
 
     @PostMapping("/batch-handle")
@@ -106,13 +105,8 @@ public class AdminMessageController
     public ApiResponse<Map<String, Integer>> batchHandle(@Valid @RequestBody BatchHandling request)
     {
         List<Long> ids = ApiIds.parseDistinct(request.items().stream().map(Item::id).toList());
-        List<VersionedId> targets = new java.util.ArrayList<>();
-        for (int i = 0; i < ids.size(); i++)
-        {
-            targets.add(new VersionedId(ids.get(i), request.items().get(i).version()));
-        }
-        return affected(messages.handle(MessageQuery.scope(), targets, request.status(), request.handleRemark(),
-            SecurityUtils.getUserId(), SecurityUtils.getUsername()));
+        return affected(messages.handle(ids, request.status(), request.handleRemark(),
+            SecurityUtils.getUsername()));
     }
 
     @PostMapping("/batch-delete")
@@ -120,7 +114,7 @@ public class AdminMessageController
     @Log(title = "删除留言", businessType = BusinessType.DELETE, isSaveRequestData = false)
     public ApiResponse<Map<String, Integer>> delete(@Valid @RequestBody BatchDelete request)
     {
-        return affected(messages.delete(MessageQuery.scope(), ApiIds.parseDistinct(request.ids()), SecurityUtils.getUsername()));
+        return affected(messages.delete(ApiIds.parseDistinct(request.ids()), SecurityUtils.getUsername()));
     }
 
     @PostMapping("/export")
@@ -132,17 +126,24 @@ public class AdminMessageController
         List<VisitorMessage> rows = messages.export(toQuery(filter));
         try (SXSSFWorkbook workbook = new SXSSFWorkbook())
         {
-            var sheet = workbook.createSheet("访客留言");
-            writeRow(sheet.createRow(0), SHEET_HEADERS);
-            int index = 1;
-            for (VisitorMessage row : rows)
+            try
             {
-                writeRow(sheet.createRow(index++), java.util.Arrays.asList(row.guestName(), messages.revealPhone(row),
-                    row.company(), row.productName(), row.content(), stateLabel(row.status()),
-                    timestamp(row.createTime()).toString(), row.handleRemark()));
+                var sheet = workbook.createSheet("访客留言");
+                writeRow(sheet.createRow(0), SHEET_HEADERS);
+                int index = 1;
+                for (VisitorMessage row : rows)
+                {
+                    writeRow(sheet.createRow(index++), java.util.Arrays.asList(row.guestName(), messages.revealPhone(row),
+                        row.company(), row.productName(), row.content(), stateLabel(row.status()),
+                        timestamp(row.createTime()).toString(), row.handleRemark()));
+                }
+                AdminUserController.attachment(response, "messages.xlsx");
+                workbook.write(response.getOutputStream());
             }
-            AdminUserController.attachment(response, "messages.xlsx");
-            workbook.write(response.getOutputStream());
+            finally
+            {
+                workbook.dispose();
+            }
         }
         log.info("留言导出 actor={} rows={} status={} dates={}/{} guestFilter={} phoneFilter={} productFilter={}",
             SecurityUtils.getUserId(), rows.size(), filter.status(), filter.startDate(), filter.endDate(),
@@ -223,11 +224,11 @@ public class AdminMessageController
     {
     }
 
-    public record Handling(@Min(1) @Max(2) Integer status, @Size(max = 200) String handleRemark, @NotNull @Min(1) Long version)
+    public record Handling(@Min(1) @Max(2) Integer status, @Size(max = 200) String handleRemark)
     {
     }
 
-    public record Item(@NotBlank String id, @NotNull @Min(1) Long version)
+    public record Item(@NotBlank String id)
     {
     }
 
@@ -242,29 +243,27 @@ public class AdminMessageController
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Summary(String id, String guestName, String maskedPhone, String company, String productId,
-        String productName, String contentSummary, int status, OffsetDateTime createTime, long version)
+        String productName, String contentSummary, int status, OffsetDateTime createTime)
     {
         static Summary from(VisitorMessage row)
         {
             return new Summary(Long.toString(row.id()), row.guestName(), row.maskedPhone(), row.company(),
-                stringId(row.productId()), row.productName(), summary(row.content()), row.status(), timestamp(row.createTime()),
-                row.version());
+                stringId(row.productId()), row.productName(), summary(row.content()), row.status(), timestamp(row.createTime()));
         }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Detail(String id, String guestName, String maskedPhone, String company, String productId, String productName,
-        String contentSummary, int status, OffsetDateTime createTime, long version, String phone, String content,
-        String sourceType, String submitIp, String deptId, String handleRemark, String handleBy, String handleByName,
-        OffsetDateTime handleTime, String privacyVersion)
+        String contentSummary, int status, OffsetDateTime createTime, String phone, String content,
+        String sourceType, String sourcePage, String submitIp, String handleRemark, String handleBy, String handleByName,
+        OffsetDateTime handleTime)
     {
         static Detail from(VisitorMessage row, String phone, boolean contact)
         {
             return new Detail(Long.toString(row.id()), row.guestName(), row.maskedPhone(), row.company(),
                 stringId(row.productId()), row.productName(), summary(row.content()), row.status(), timestamp(row.createTime()),
-                row.version(), phone, row.content(), row.sourceType(), contact ? row.submitIp() : null,
-                Long.toString(row.deptId()), row.handleRemark(), stringId(row.handleBy()), row.handleByName(),
-                timestamp(row.handleTime()), row.privacyVersion());
+                phone, row.content(), row.sourceType(), row.sourcePage(), contact ? row.submitIp() : null,
+                row.handleRemark(), stringId(row.handleBy()), row.handleByName(), timestamp(row.handleTime()));
         }
     }
 }

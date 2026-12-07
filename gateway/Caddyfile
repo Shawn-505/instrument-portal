@@ -1,0 +1,21 @@
+{$SITE_DOMAIN} {
+    encode zstd gzip
+
+    @backend path /api /api/* /monitor /monitor/* /profile /profile/*
+    handle @backend {
+        reverse_proxy backend:8080 {
+            header_up -Proxy-Client-IP
+            header_up -WL-Proxy-Client-IP
+            header_up -X-Real-IP
+            # 覆盖客户端自带的 X-Forwarded-For，防止伪造来源 IP。
+            # 若未来在 Caddy 前增加可信代理（如 CDN），需改为信任其追加的真实客户端 IP。
+            header_up X-Forwarded-For {remote_host}
+        }
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}

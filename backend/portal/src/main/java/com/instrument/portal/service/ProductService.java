@@ -3,8 +3,10 @@ package com.instrument.portal.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -32,13 +34,16 @@ public class ProductService
     private final ProductMapper products;
     private final CategoryMapper categories;
     private final AssetMapper assets;
+    private final PortalAssetService imageStorage;
     private final CatalogRevisionMapper revision;
 
-    public ProductService(ProductMapper products, CategoryMapper categories, AssetMapper assets, CatalogRevisionMapper revision)
+    public ProductService(ProductMapper products, CategoryMapper categories, AssetMapper assets,
+            PortalAssetService imageStorage, CatalogRevisionMapper revision)
     {
         this.products = products;
         this.categories = categories;
         this.assets = assets;
+        this.imageStorage = imageStorage;
         this.revision = revision;
     }
 
@@ -123,18 +128,26 @@ public class ProductService
     public int delete(List<Long> ids, String operator)
     {
         revision.lock();
+        Set<Long> imageIds = new HashSet<>();
         for (Long id : ids)
         {
-            if (requireProduct(id, false).status() == PUBLISHED)
+            Product product = requireProduct(id, false);
+            if (product.status() == PUBLISHED)
             {
                 throw invalidStatus();
             }
+            imageIds.add(product.mainAssetId());
+        }
+        if (!ids.isEmpty())
+        {
+            products.images(ids).forEach(image -> imageIds.add(image.assetId()));
         }
         for (Long id : ids)
         {
             products.clearImages(id, operator);
             products.delete(id, operator);
         }
+        imageStorage.queueUnreferencedProductImages(imageIds, operator);
         revision.increment(operator);
         return ids.size();
     }

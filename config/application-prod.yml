@@ -1,0 +1,37 @@
+server:
+  forward-headers-strategy: native
+
+spring:
+  datasource:
+    druid:
+      master:
+        url: "${APP_JDBC_URL}"
+        username: "${APP_DB_USER}"
+        password: "${APP_DB_PASSWORD}"
+  data:
+    redis:
+      host: "${APP_REDIS_HOST}"
+      port: "${APP_REDIS_PORT:6379}"
+      database: 0
+      password: "${APP_REDIS_PASSWORD}"
+      ssl:
+        enabled: "${APP_REDIS_TLS:false}"
+
+instrument:
+  profile: /var/lib/instrument/uploads
+
+token:
+  secret: "${APP_JWT_SECRET}"
+
+portal:
+  assets:
+    storage-path: /var/lib/instrument/portal-assets
+  messages:
+    encryption-key: "${APP_MESSAGE_ENCRYPTION_KEY}"
+    lookup-key: "${APP_MESSAGE_LOOKUP_KEY}"
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

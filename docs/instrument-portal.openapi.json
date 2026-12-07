@@ -3,7 +3,7 @@
   "info": {
     "title": "Instrument Portal 接口文档",
     "version": "0.1.0",
-    "description": "设计版。管理端走 /api/admin，官网走 /api/public。路径已含前缀。导入后将服务器地址替换为联调网关地址。管理接口默认 Bearer Token，官网访客和管理端登录/登录验证码匿名。框架原有路由沿用既有命名时仍适配本契约的响应、ID 和枚举。所有 JSON 响应含 code、msg、data，成功 code=200，分页另含顶层 total，分页 data 是数组。CSV/XLSX 下载成功返回二进制。每页默认后台 10 条，可选 10/20/50，官网固定 12 条。时间带偏移，日期查询按 Asia/Shanghai。错误响应 code 对应 HTTP 状态，data.reason 供程序识别。咨询产品名最多 100 字，支持编辑预填值。留言电话按规范化后的完整号码精确查询。匿名留言按配置归属部门。当前文件是约定目标，实际服务需按契约实现。"
+    "description": "设计版。管理端走 /api/admin，官网走 /api/public。路径已含前缀。导入后将服务器地址替换为联调网关地址。管理接口默认 Bearer Token，官网访客和管理端登录/登录验证码匿名。框架原有路由沿用既有命名时仍适配本契约的响应、ID 和枚举。所有 JSON 响应含 code、msg、data，成功 code=200，分页另含顶层 total，分页 data 是数组。CSV/XLSX 下载成功返回二进制。每页默认后台 10 条，可选 10/20/50，官网固定 12 条。时间带偏移，日期查询按 Asia/Shanghai。错误响应 code 对应 HTTP 状态，data.reason 供程序识别。咨询产品名最多 100 字，支持编辑预填值。留言电话按规范化后的完整号码精确查询。访客留言使用共享收件箱，按留言操作权限授权。当前文件是约定目标，实际服务需按契约实现。"
   },
   "servers": [
     {
@@ -305,7 +305,7 @@
         ],
         "operationId": "listPublicProducts",
         "summary": "分页搜索官网产品",
-        "description": "只返回可见产品。支持叠加关键字和分类条件。按显示排序升序、上架时间倒序、ID 倒序。无匹配结果时 data=[]、total=0。",
+        "description": "只返回可见产品。支持叠加关键字和分类条件。按显示排序升序、上架时间倒序、ID 倒序。无匹配结果时 data=[]、total=0。同一 IP 每分钟最多 240 次，超出返回 429；限流组件不可用时放行。",
         "x-implementation": "portal-new",
         "security": [],
         "parameters": [
@@ -404,6 +404,9 @@
           },
           "400": {
             "$ref": "#/components/responses/Error400"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
           },
           "404": {
             "description": "资源不存在",
@@ -613,7 +616,7 @@
         ],
         "operationId": "submitMessage",
         "summary": "提交官网咨询",
-        "description": "匿名提交。服务端记录来源、可信代理链路获取的 IP 及提交时间，将留言保存为待处理。有产品 ID 时校验公开可见，保存产品 ID 并记录详情页来源。咨询产品优先保存访客提交的名称。同一号码 60 秒内相同内容仅写入一次。IP 或号码任一维度达到 1 分钟 1 次或 1 小时 5 次即拦截。验证码一次有效，错误或过期时前端需刷新。",
+        "description": "匿名提交。服务端记录来源、可信代理链路获取的 IP 及提交时间，将留言保存为待处理。有产品 ID 时校验公开可见，保存产品 ID 并记录详情页来源。咨询产品优先保存访客提交的名称。同一号码 60 秒内相同内容仅写入一次。IP 或号码任一维度达到 1 分钟 1 次或 1 小时 5 次即拦截。验证码一次有效，错误或过期时前端需刷新。 提交时须勾选同意隐私说明。",
         "x-implementation": "portal-new",
         "security": [],
         "requestBody": {
@@ -634,8 +637,7 @@
                     "content": "请提供这款压力变送器的选型资料和报价。",
                     "captchaId": "captcha-demo-1001",
                     "captchaCode": "7",
-                    "privacyAccepted": true,
-                    "privacyVersion": "2026-11-v1"
+                    "privacyAccepted": true
                   }
                 },
                 "contact": {
@@ -647,8 +649,7 @@
                     "content": "希望了解常规温度传感器的量程及供货周期。",
                     "captchaId": "captcha-demo-1002",
                     "captchaCode": "5",
-                    "privacyAccepted": true,
-                    "privacyVersion": "2026-11-v1"
+                    "privacyAccepted": true
                   }
                 }
               }
@@ -730,15 +731,6 @@
                       "msg": "请修改留言内容",
                       "data": {
                         "reason": "CONTENT_REJECTED"
-                      }
-                    }
-                  },
-                  "PRIVACY_VERSION_CHANGED": {
-                    "value": {
-                      "code": 400,
-                      "msg": "隐私说明已更新，请重新确认",
-                      "data": {
-                        "reason": "PRIVACY_VERSION_CHANGED"
                       }
                     }
                   }
@@ -2001,7 +1993,7 @@
         ],
         "operationId": "deleteProduct",
         "summary": "删除产品",
-        "description": "前端确认后调用，已上架产品须先下架。",
+        "description": "前端确认后调用，已上架产品须先下架。删除提交后清理失去最后一个有效引用的主图和详情图。仍被草稿、已上架或已下架产品引用的图片继续保留。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "catalog:product:remove"
@@ -2242,7 +2234,7 @@
         ],
         "operationId": "batchDeleteProducts",
         "summary": "批量删除产品",
-        "description": "只处理传入的产品 ID。所有记录通过权限与状态检查后一起提交。",
+        "description": "只处理传入的产品 ID。所有记录通过权限与状态检查后一起提交，再清理该批产品中失去最后一个有效引用的主图和详情图。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "catalog:product:remove"
@@ -2575,7 +2567,7 @@
         ],
         "operationId": "listMessages",
         "summary": "分页查询访客留言",
-        "description": "按数据范围查询。默认按提交时间、ID 倒序，只返回脱敏电话。以电话检索时检查联系方式访问权限。",
+        "description": "查询共享留言收件箱。默认按提交时间、ID 倒序，只返回脱敏电话。以电话检索时须有联系方式查看权限。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "visitor:message:list"
@@ -2743,7 +2735,7 @@
         ],
         "operationId": "getMessage",
         "summary": "读取留言详情",
-        "description": "查验当前用户的数据范围。完整电话额外要求 visitor:message:contact 并进行审计。",
+        "description": "按留言查看权限读取详情。完整电话额外要求 visitor:message:contact 并进行审计。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "visitor:message:query"
@@ -2905,27 +2897,6 @@
           "404": {
             "$ref": "#/components/responses/Error404"
           },
-          "409": {
-            "description": "业务冲突",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                },
-                "examples": {
-                  "STALE_VERSION": {
-                    "value": {
-                      "code": 409,
-                      "msg": "留言已由其他人更新，请刷新",
-                      "data": {
-                        "reason": "STALE_VERSION"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -2939,7 +2910,7 @@
         ],
         "operationId": "batchHandleMessages",
         "summary": "批量标记留言处理状态",
-        "description": "items 中每个 ID 仅出现一次。逐条校验数据范围及版本，整批事务处理。",
+        "description": "items 中每个 ID 仅出现一次。确认留言均存在后在同一个事务中处理。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "visitor:message:handle"
@@ -2999,9 +2970,6 @@
           },
           "404": {
             "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -3094,9 +3062,6 @@
           "404": {
             "$ref": "#/components/responses/Error404"
           },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -3110,7 +3075,7 @@
         ],
         "operationId": "exportMessages",
         "summary": "按筛选条件导出访客留言",
-        "description": "两项权限均须通过。按同一数据范围及查询条件导出全部筛选结果，返回 XLSX 文件。记录导出审计。",
+        "description": "核对导出和联系方式权限，按列表查询条件导出 XLSX 文件。",
         "x-implementation": "portal-new",
         "x-permissions": [
           "visitor:message:export",
@@ -6579,7 +6544,18 @@
           "500": {
             "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "assignable",
+            "in": "query",
+            "description": "为角色选择菜单时设为 true，排除超级管理员专用入口。",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ]
       }
     },
     "/api/admin/system/menu/{menuId}/position": {
@@ -6975,6 +6951,318 @@
           }
         }
       }
+    },
+    "/api/admin/system/dept/tree": {
+      "get": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "getDeptManagementTree",
+        "summary": "查询部门管理树",
+        "description": "需 system:dept:list 权限。包含启用和停用部门。",
+        "x-permissions": [
+          "system:dept:list"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DeptManagementNode"
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept": {
+      "post": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "createDept",
+        "summary": "新增部门",
+        "description": "需 system:dept:add 权限。新部门默认启用，同一上级下部门名称须唯一。",
+        "x-permissions": [
+          "system:dept:add"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptManagementSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept/{deptId}": {
+      "put": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "updateDept",
+        "summary": "编辑部门",
+        "description": "需 system:dept:edit 权限。可调整上级和排序，移动时同步更新下属部门的祖先路径。",
+        "x-permissions": [
+          "system:dept:edit"
+        ],
+        "parameters": [
+          {
+            "name": "deptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptManagementSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Affected"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/admin/system/dept/{deptId}/status": {
+      "put": {
+        "tags": [
+          "部门与字典"
+        ],
+        "operationId": "changeDeptStatus",
+        "summary": "启用或停用部门",
+        "description": "需 system:dept:edit 权限。停用前检查启用下级、用户归属、角色授权和留言接收配置。",
+        "x-permissions": [
+          "system:dept:edit"
+        ],
+        "parameters": [
+          {
+            "name": "deptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "integer",
+                    "enum": [
+                      0,
+                      1
+                    ],
+                    "description": "0 启用，1 停用"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ],
+                      "example": 200
+                    },
+                    "msg": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Affected"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7289,19 +7577,12 @@
             "description": "验证码剩余有效秒数",
             "example": 120,
             "minimum": 1
-          },
-          "privacyVersion": {
-            "type": "string",
-            "description": "访客同意的隐私文案版本",
-            "maxLength": 50,
-            "example": "2026-11-v1"
           }
         },
         "required": [
           "captchaId",
           "imageDataUrl",
-          "expiresIn",
-          "privacyVersion"
+          "expiresIn"
         ]
       },
       "SubmitMessage": {
@@ -7366,12 +7647,6 @@
               true
             ],
             "example": true
-          },
-          "privacyVersion": {
-            "type": "string",
-            "description": "访客同意的隐私文案版本",
-            "maxLength": 50,
-            "example": "2026-11-v1"
           }
         },
         "required": [
@@ -7380,8 +7655,7 @@
           "content",
           "captchaId",
           "captchaCode",
-          "privacyAccepted",
-          "privacyVersion"
+          "privacyAccepted"
         ]
       },
       "CategoryCreate": {
@@ -8125,13 +8399,6 @@
             "description": "ISO 8601 时间，包含时区偏移",
             "format": "date-time",
             "example": "2026-11-30T10:00:00+08:00"
-          },
-          "version": {
-            "type": "integer",
-            "description": "读取记录时获得的版本号，用于并发更新校验",
-            "format": "int64",
-            "minimum": 1,
-            "example": 1
           }
         },
         "required": [
@@ -8139,8 +8406,7 @@
           "guestName",
           "maskedPhone",
           "status",
-          "createTime",
-          "version"
+          "createTime"
         ]
       },
       "MessageDetail": {
@@ -8206,13 +8472,6 @@
             "format": "date-time",
             "example": "2026-11-30T10:00:00+08:00"
           },
-          "version": {
-            "type": "integer",
-            "description": "读取记录时获得的版本号，用于并发更新校验",
-            "format": "int64",
-            "minimum": 1,
-            "example": 1
-          },
           "phone": {
             "type": "string",
             "description": "完整联系电话，仅用户同时拥有明文查看权限时返回",
@@ -8234,17 +8493,16 @@
               "PRODUCT_DETAIL"
             ]
           },
+          "sourcePage": {
+            "type": "string",
+            "description": "服务端记录的官网来源路径",
+            "maxLength": 200,
+            "example": "/contact"
+          },
           "submitIp": {
             "type": "string",
             "description": "提交 IP，仅授权人员可见",
             "maxLength": 50
-          },
-          "deptId": {
-            "type": "string",
-            "description": "十进制 BIGINT 字符串",
-            "maxLength": 19,
-            "pattern": "^[1-9][0-9]{0,18}$",
-            "example": "1001"
           },
           "handleRemark": {
             "type": "string",
@@ -8268,12 +8526,6 @@
             "description": "ISO 8601 时间，包含时区偏移",
             "format": "date-time",
             "example": "2026-11-30T10:00:00+08:00"
-          },
-          "privacyVersion": {
-            "type": "string",
-            "description": "访客同意的隐私文案版本",
-            "maxLength": 50,
-            "example": "2026-11-v1"
           }
         },
         "required": [
@@ -8283,8 +8535,8 @@
           "content",
           "status",
           "sourceType",
-          "createTime",
-          "version"
+          "sourcePage",
+          "createTime"
         ]
       },
       "HandleMessage": {
@@ -8303,17 +8555,19 @@
             "type": "string",
             "description": "后台备注",
             "maxLength": 200
-          },
-          "version": {
-            "type": "integer",
-            "description": "读取记录时获得的版本号，用于并发更新校验",
-            "format": "int64",
-            "minimum": 1,
-            "example": 1
           }
         },
-        "required": [
-          "version"
+        "anyOf": [
+          {
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "required": [
+              "handleRemark"
+            ]
+          }
         ]
       },
       "BatchHandleMessage": {
@@ -8330,18 +8584,10 @@
                   "maxLength": 19,
                   "pattern": "^[1-9][0-9]{0,18}$",
                   "example": "1001"
-                },
-                "version": {
-                  "type": "integer",
-                  "description": "读取记录时获得的版本号，用于并发更新校验",
-                  "format": "int64",
-                  "minimum": 1,
-                  "example": 1
                 }
               },
               "required": [
-                "id",
-                "version"
+                "id"
               ]
             },
             "minItems": 1
@@ -9434,6 +9680,75 @@
           "parentId",
           "menuName",
           "menuType"
+        ]
+      },
+      "DeptManagementSave": {
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "上级部门 ID，0 表示无上级"
+          },
+          "deptName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "orderNum": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "parentId",
+          "deptName",
+          "orderNum"
+        ]
+      },
+      "DeptManagementNode": {
+        "type": "object",
+        "properties": {
+          "deptId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "parentId": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "上级部门 ID，0 表示无上级"
+          },
+          "deptName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "orderNum": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "0 启用，1 停用"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeptManagementNode"
+            }
+          }
+        },
+        "required": [
+          "deptId",
+          "parentId",
+          "deptName",
+          "orderNum",
+          "status",
+          "children"
         ]
       }
     },

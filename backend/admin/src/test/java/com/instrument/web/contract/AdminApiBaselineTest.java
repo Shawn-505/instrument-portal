@@ -3,6 +3,7 @@ package com.instrument.web.contract;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -60,9 +61,11 @@ import com.instrument.system.service.ISysDictTypeService;
 import com.instrument.system.service.ISysMenuService;
 import com.instrument.system.service.ISysRoleService;
 import com.instrument.system.service.ISysUserService;
+import com.instrument.system.service.InitialPassword;
 import com.instrument.system.service.impl.AdminUserService;
 import com.instrument.system.service.impl.AdminRoleService;
 import com.instrument.system.service.impl.AdminMenuService;
+import com.instrument.system.service.impl.AdminDeptService;
 import com.instrument.web.controller.common.CaptchaController;
 import com.instrument.web.controller.api.AdminSessionController;
 import com.instrument.web.controller.api.AdminUserController;
@@ -70,6 +73,7 @@ import com.instrument.web.controller.api.AdminUserSpreadsheet;
 import com.instrument.web.controller.api.AdminAvatarController;
 import com.instrument.web.controller.api.AdminRoleController;
 import com.instrument.web.controller.api.AdminMenuController;
+import com.instrument.web.controller.api.AdminDeptController;
 import com.instrument.web.controller.api.CatalogCategoryController;
 import com.instrument.web.controller.api.PortalAssetController;
 import com.instrument.web.controller.api.CatalogProductController;
@@ -79,6 +83,7 @@ import com.instrument.web.controller.api.AdminMessageController;
 import com.instrument.web.controller.api.AdminLookupController;
 import com.instrument.portal.service.MessageGate;
 import com.instrument.portal.service.VisitorMessageService;
+import com.instrument.portal.domain.VisitorMessage;
 import com.instrument.portal.mapper.CatalogRevisionMapper;
 import com.instrument.portal.service.CategoryService;
 import com.instrument.portal.service.PortalAssetService;
@@ -93,11 +98,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = { CaptchaController.class,
     AdminSessionController.class, AdminUserController.class, AdminAvatarController.class, AdminRoleController.class,
-    AdminMenuController.class, CatalogCategoryController.class, PortalAssetController.class, CatalogProductController.class,
+    AdminMenuController.class, AdminDeptController.class, CatalogCategoryController.class, PortalAssetController.class, CatalogProductController.class,
     PublicMessageController.class, AdminMessageController.class, AdminLookupController.class })
 @Import({ SecurityConfig.class, JwtAuthenticationTokenFilter.class,
     AuthenticationEntryPointImpl.class, LogoutSuccessHandlerImpl.class, PermissionService.class,
-    AccountPasswordService.class, AdminUserService.class, AdminUserSpreadsheet.class,
+    AccountPasswordService.class, AdminUserService.class, AdminUserSpreadsheet.class, InitialPassword.class,
     AdminRoleService.class, AdminMenuService.class, CatalogReadCache.class })
 class AdminApiBaselineTest
 {
@@ -146,6 +151,8 @@ class AdminApiBaselineTest
     private ISysRoleService roles;
     @MockitoBean
     private ISysDeptService departments;
+    @MockitoBean
+    private AdminDeptService departmentManagement;
     @MockitoBean
     private ISysDictTypeService dictionaries;
     @MockitoBean
@@ -355,7 +362,7 @@ class AdminApiBaselineTest
         authenticate(Set.of("system:user:add"));
         SysDept department = new SysDept();
         department.setStatus("0");
-        when(departments.selectDeptById(110L)).thenReturn(department);
+        when(departments.lockDept(110L)).thenReturn(department);
         SysRole role = new SysRole(2L);
         role.setStatus("1");
         when(roleMapper.lockRole(2L)).thenReturn(role);
@@ -378,7 +385,7 @@ class AdminApiBaselineTest
         authenticate(Set.of("system:user:add"));
         SysDept department = new SysDept();
         department.setStatus("0");
-        when(departments.selectDeptById(110L)).thenReturn(department);
+        when(departments.lockDept(110L)).thenReturn(department);
         SysRole role = new SysRole(2L);
         role.setStatus("0");
         when(roleMapper.lockRole(2L)).thenReturn(role);
@@ -579,10 +586,58 @@ class AdminApiBaselineTest
     {
         mvc.perform(post("/api/public/messages").contentType(MediaType.APPLICATION_JSON).content("""
             {"guestName":"测试访客","phone":"021-55550123","content":"请提供压力变送器的规格和报价。",
-             "captchaId":"fixture","captchaCode":"A1B2C","privacyAccepted":false,"privacyVersion":"fixture-v1"}
+             "captchaId":"fixture","captchaCode":"A1B2C","privacyAccepted":false}
             """))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.data.reason").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("VIS-01 留言详情仅向有联系方式权限的用户返回完整号码")
+    void messageDetailStillMasksContact() throws Exception
+    {
+        authenticate(Set.of("visitor:message:query"));
+        var message = new VisitorMessage(17, "测试访客", "ciphertext", "021****0123", null, null, null,
+            "/contact", "127.0.0.1", "请提供产品规格和报价。", 0, null, null, null,
+            null, LocalDateTime.of(2026, 12, 6, 12, 0));
+        when(visitorMessages.detail(17)).thenReturn(message);
+
+        mvc.perform(get("/api/admin/visitor/messages/17").header("Authorization", "Bearer session-token"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value("17"))
+            .andExpect(jsonPath("$.data.deptId").doesNotExist())
+            .andExpect(jsonPath("$.data.version").doesNotExist())
+            .andExpect(jsonPath("$.data.privacyVersion").doesNotExist())
+            .andExpect(jsonPath("$.data.maskedPhone").value("021****0123"))
+            .andExpect(jsonPath("$.data.phone").doesNotExist())
+            .andExpect(jsonPath("$.data.submitIp").doesNotExist());
+
+        verify(visitorMessages, never()).revealPhone(any());
+    }
+
+    @Test
+    void publicSubmissionAcceptsConsentWithoutPrivacyVersion() throws Exception
+    {
+        mvc.perform(post("/api/public/messages").contentType(MediaType.APPLICATION_JSON).content("""
+            {"guestName":"测试访客","phone":"021-55550123","content":"请提供压力变送器的规格和报价。",
+             "captchaId":"fixture","captchaCode":"A1B2C","privacyAccepted":true}
+            """))
+            .andExpect(status().isOk());
+        verify(visitorMessages).submit(any(VisitorMessageService.Submission.class), eq("127.0.0.1"));
+    }
+
+    @Test
+    void messageHandlingAcceptsIdsWithoutVersions() throws Exception
+    {
+        authenticate(Set.of("visitor:message:handle"));
+        when(visitorMessages.handle(List.of(17L, 18L), 1, null, "operator_test")).thenReturn(2);
+
+        mvc.perform(post("/api/admin/visitor/messages/batch-handle").header("Authorization", "Bearer session-token")
+            .contentType(MediaType.APPLICATION_JSON).content("""
+                {"items":[{"id":"17"},{"id":"18"}],"status":1}
+                """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.affected").value(2));
     }
 
     @Test
@@ -685,6 +740,61 @@ class AdminApiBaselineTest
             .andExpect(jsonPath("$.data.reason").value("FORBIDDEN"));
 
         verify(users, never()).selectUserList(any());
+    }
+
+    @Test
+    @DisplayName("部门管理接口按权限码放行获权账号")
+    void departmentManagementFollowsPermissionCodes() throws Exception
+    {
+        authenticate(Set.of("system:dept:list", "system:dept:add", "system:dept:edit"));
+        String path = "/api/admin/system/dept";
+        String department = """
+            {"parentId":"0","deptName":"测试部门","orderNum":0}
+            """;
+        when(departmentManagement.tree()).thenReturn(List.of());
+        when(departmentManagement.create(any(SysDept.class))).thenReturn(110L);
+        when(departmentManagement.update(any(SysDept.class))).thenReturn(1);
+        when(departmentManagement.changeStatus(110L, "1")).thenReturn(1);
+
+        mvc.perform(get(path + "/tree").header("Authorization", "Bearer session-token"))
+            .andExpect(status().isOk());
+        mvc.perform(post(path).header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value("110"));
+        mvc.perform(put(path + "/110").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isOk());
+        mvc.perform(put(path + "/110/status").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":1}"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("部门管理接口拒绝缺少对应权限的账号")
+    void departmentManagementRejectsMissingPermissions() throws Exception
+    {
+        authenticate(Set.of("system:dept:list"));
+        String path = "/api/admin/system/dept";
+        String department = """
+            {"parentId":"0","deptName":"测试部门","orderNum":0}
+            """;
+        when(departmentManagement.tree()).thenReturn(List.of());
+
+        mvc.perform(get(path + "/tree").header("Authorization", "Bearer session-token"))
+            .andExpect(status().isOk());
+        mvc.perform(post(path).header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isForbidden());
+        mvc.perform(put(path + "/110").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content(department))
+            .andExpect(status().isForbidden());
+        mvc.perform(put(path + "/110/status").header("Authorization", "Bearer session-token")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":1}"))
+            .andExpect(status().isForbidden());
+        verify(departmentManagement, never()).create(any());
+        verify(departmentManagement, never()).update(any());
+        verify(departmentManagement, never()).changeStatus(anyLong(), any());
     }
 
     @Test

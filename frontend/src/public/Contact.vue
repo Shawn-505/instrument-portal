@@ -18,7 +18,6 @@ const busy = ref(false)
 const privacyOpen = ref(false)
 let expires
 let currentChallenge
-let consentVersion
 
 watch(() => route.query.productName, (value) => {
   form.productName = typeof value === 'string' ? value.slice(0, 100) : ''
@@ -39,8 +38,6 @@ async function refreshCaptcha() {
   form.captchaCode = ''
   try {
     challenge.value = (await publicApi('/messages/captcha', { signal: controller.signal })).data
-    if (consentVersion && consentVersion !== challenge.value.privacyVersion) form.privacyAccepted = false
-    consentVersion = challenge.value.privacyVersion
     errors.value = { ...errors.value, captchaCode: undefined }
     expires = setTimeout(() => {
       challenge.value = undefined
@@ -79,7 +76,7 @@ async function submit() {
   try {
     await publicApi('/messages', {
       method: 'POST',
-      body: { ...body, productId: productId.value, captchaId: challenge.value.captchaId, privacyVersion: challenge.value.privacyVersion },
+      body: { ...body, productId: productId.value, captchaId: challenge.value.captchaId },
     })
     Object.assign(form, { guestName: '', phone: '', company: '', content: '', captchaCode: '', privacyAccepted: false })
     form.productName = typeof route.query.productName === 'string' ? route.query.productName.slice(0, 100) : ''
@@ -87,7 +84,6 @@ async function submit() {
     challenge.value = undefined
     status.value = '留言已提交。'
   } catch (error) {
-    if (error.reason === 'PRIVACY_VERSION_CHANGED') form.privacyAccepted = false
     const wait = error.data?.retryAfter
     failure.value = error.status >= 500 ? '留言服务暂时不可用，请稍后重试。'
       : error.message + (wait ? ' 请在 ' + wait + ' 秒后再试。' : '')

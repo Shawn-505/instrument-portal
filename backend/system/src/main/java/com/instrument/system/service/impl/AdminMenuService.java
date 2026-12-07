@@ -178,11 +178,30 @@ public class AdminMenuService
             {
                 throw new ApiException(400, "BAD_REQUEST", "按钮须填写权限标识");
             }
+            node.setPath("");
+            node.setComponent("");
+            return;
         }
         else if (node.getPath() == null || node.getPath().isBlank()
                 || "C".equals(node.getMenuType()) && (node.getComponent() == null || node.getComponent().isBlank()))
         {
             throw new ApiException(400, "BAD_REQUEST", "目录和页面须填写路由，页面还须填写组件路径");
+        }
+        String path = node.getPath().trim();
+        if (!path.startsWith("/"))
+        {
+            path = "/" + path;
+        }
+        if (path.length() > 200 || path.startsWith("//") || path.contains("\\")
+                || path.contains(":") || path.contains("?") || path.contains("#")
+                || path.chars().anyMatch(Character::isWhitespace))
+        {
+            throw new ApiException(400, "BAD_REQUEST", "请填写有效的内部路由地址");
+        }
+        node.setPath(path);
+        if ("M".equals(node.getMenuType()))
+        {
+            node.setComponent("");
         }
     }
 

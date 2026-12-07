@@ -81,6 +81,10 @@ public class AdminRoleService
     public int update(SysRole input)
     {
         long id = input.getRoleId();
+        if (input.getDataScope() != null)
+        {
+            checkScope(input.getDataScope(), input.getDeptIds());
+        }
         preserveTreeSettings(input, findMutable(id));
         ensureUnique(input);
         if (input.getMenuIds() != null)
@@ -92,10 +96,6 @@ public class AdminRoleService
             current.removeAll(requested);
             changed.addAll(current);
             checkMenus(changed);
-        }
-        if (input.getDataScope() != null)
-        {
-            checkScope(input.getDataScope(), input.getDeptIds());
         }
         input.setUpdateBy(SecurityUtils.getUsername());
         try
@@ -197,6 +197,7 @@ public class AdminRoleService
             return;
         }
         Set<Long> allowed = menus.selectMenuList(SecurityUtils.getUserId()).stream()
+            .filter(menu -> !menu.requiresSuperAdmin())
             .filter(menu -> SecurityUtils.isAdmin() || menu.getPerms() == null || menu.getPerms().isBlank()
                 || SecurityUtils.hasPermi(menu.getPerms()))
             .map(SysMenu::getMenuId).collect(Collectors.toSet());
@@ -214,9 +215,9 @@ public class AdminRoleService
             {
                 throw new ApiException(400, "BAD_REQUEST", "自定义数据范围须选择部门");
             }
-            for (Long departmentId : departmentIds)
+            for (Long departmentId : Arrays.stream(departmentIds).sorted().toList())
             {
-                SysDept department = departments.selectDeptById(departmentId);
+                SysDept department = departments.lockDept(departmentId);
                 if (department == null || !UserConstants.DEPT_NORMAL.equals(department.getStatus()))
                 {
                     throw new ApiException(400, "BAD_REQUEST", "自定义数据范围须使用启用的部门");

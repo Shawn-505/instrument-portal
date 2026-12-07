@@ -6,19 +6,19 @@ import com.instrument.common.core.domain.model.LoginUser;
 import com.instrument.common.exception.ApiException;
 import com.instrument.common.utils.PasswordPolicy;
 import com.instrument.common.utils.SecurityUtils;
-import com.instrument.system.service.ISysConfigService;
 import com.instrument.system.service.ISysUserService;
+import com.instrument.system.service.InitialPassword;
 
 @Service
 public class AccountPasswordService
 {
     private final ISysUserService users;
-    private final ISysConfigService config;
+    private final InitialPassword initialPassword;
 
-    public AccountPasswordService(ISysUserService users, ISysConfigService config)
+    public AccountPasswordService(ISysUserService users, InitialPassword initialPassword)
     {
         this.users = users;
-        this.config = config;
+        this.initialPassword = initialPassword;
     }
 
     public void change(LoginUser session, String oldPassword, String newPassword)
@@ -41,12 +41,7 @@ public class AccountPasswordService
 
     public int reset(SysUser target)
     {
-        String initialPassword = config.selectConfigByKey("sys.user.initPassword");
-        if (initialPassword == null || initialPassword.length() < 5 || initialPassword.length() > 20)
-        {
-            throw new ApiException(409, "CONFLICT", "系统初始密码配置无效");
-        }
-        target.setPassword(SecurityUtils.encryptPassword(initialPassword));
+        target.setPassword(SecurityUtils.encryptPassword(initialPassword.value()));
         return users.resetPwd(target);
     }
 

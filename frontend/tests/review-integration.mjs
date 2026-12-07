@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { loadAccounts } from './accounts.mjs'
 import { createConnection } from 'node:net'
 import { randomBytes } from 'node:crypto'
 
 const base = 'http://127.0.0.1:5174'
-const accounts = JSON.parse(await readFile(new URL('./integration-accounts.json', import.meta.url), 'utf8'))
+const accounts = await loadAccounts()
 const results = []
 function mark(name) { results.push(name); console.log('PASS', name) }
 const memory = new Map()
@@ -80,13 +80,13 @@ const managedMenus = (await api(menuPath + '/list', 'GET', undefined, token)).da
 assert.ok(managedMenus.some(menu => current.menuIds.includes(menu.menuId) && current.menuIds.includes(menu.parentId)))
 assert.ok(managedMenus.some(menu => menu.createTime))
 const roleBody = { roleId: current.roleId, roleName: current.roleName, roleKey: current.roleKey,
-  roleSort: current.roleSort, status: current.status, menuIds: current.menuIds, dataScope: 2, deptIds: ['101', '103'], remark: current.remark }
+  roleSort: current.roleSort, status: current.status, menuIds: current.menuIds, dataScope: 2, deptIds: ['2', '3'], remark: current.remark }
 await api(rolePath, 'PUT', roleBody, token)
 const roleAfter = (await api(rolePath + '/' + current.roleId, 'GET', undefined, token)).data
 assert.deepEqual(new Set(roleAfter.menuIds), new Set(current.menuIds))
-assert.deepEqual(new Set(roleAfter.deptIds), new Set(['101', '103']))
+assert.deepEqual(new Set(roleAfter.deptIds), new Set(['2', '3']))
 const selectedDepts = (await api(rolePath + '/deptTree/' + current.roleId, 'GET', undefined, token)).data
-assert.deepEqual(new Set(selectedDepts.checkedKeys), new Set(['101', '103']))
+assert.deepEqual(new Set(selectedDepts.checkedKeys), new Set(['2', '3']))
 const selectedMenus = (await api(menuPath + '/roleMenuTreeselect/' + current.roleId, 'GET', undefined, token)).data
 assert.deepEqual(new Set(selectedMenus.checkedKeys), new Set(current.menuIds))
 await api(rolePath + '/dataScope', 'PUT', { roleId: current.roleId, dataScope: current.dataScope, deptIds: current.deptIds }, token)
@@ -100,7 +100,7 @@ mark('reserved wildcard is rejected as a menu permission')
 
 const actorName = 'qa_' + nonce
 const profile = { userName: actorName, nickName: '审查用户 ' + nonce, password: 'Qa9!' + nonce,
-  deptId: '103', roleIds: [operator.roleId], avatar: '/profile/avatar/qa.png' }
+  deptId: '3', roleIds: [operator.roleId], avatar: '/profile/avatar/qa.png' }
 const userId = (await api(userPath, 'POST', profile, token)).data.id
 assert.equal((await api(userPath + '/' + userId, 'GET', undefined, token)).data.avatar, profile.avatar)
 await api(userPath, 'PUT', { userId, nickName: profile.nickName, deptId: profile.deptId, roleIds: profile.roleIds, avatar: '' }, token)

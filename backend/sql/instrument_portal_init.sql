@@ -3,7 +3,9 @@
 -- 包含系统表（含会话/账号约束）、门户业务表及全部种子数据。
 -- 仅用于空库：含 DROP TABLE IF EXISTS，会删除并重建同名表，请勿在已有数据库执行。
 -- 已合并原 20261201_01~05 增量；需求范围外的遗留模块（岗位/公告/参数维护/字典维护/
--- 部门维护/在线用户/服务缓存监控/系统工具）不在本脚本中。
+-- 在线用户/服务缓存监控/系统工具）不在本脚本中。
+-- 新库省略若依公告表 sys_notice 和已读记录表 sys_notice_read。
+-- 已有库通过 backend/sql/migrations/V20261205_02__remove_legacy_notices.sql 清理公告模块。
 -- ============================================================================
 
 -- ----------------------------
@@ -11,7 +13,7 @@
 -- ----------------------------
 drop table if exists sys_dept;
 create table sys_dept (
-  dept_id           bigint(20)      not null auto_increment    comment '部门id',
+  id           bigint          not null auto_increment    comment '部门id',
   parent_id         bigint(20)      default 0                  comment '父部门id',
   ancestors         varchar(50)     default ''                 comment '祖级列表',
   dept_name         varchar(30)     default ''                 comment '部门名称',
@@ -19,25 +21,19 @@ create table sys_dept (
   leader            varchar(20)     default null               comment '负责人',
   phone             varchar(11)     default null               comment '联系电话',
   email             varchar(50)     default null               comment '邮箱',
-  status            char(1)         default '0'                comment '部门状态（0正常 1停用）',
+  status            tinyint         default 0                comment '部门状态（0正常 1停用）',
   del_flag          char(1)         default '0'                comment '删除标志（0代表存在 2代表删除）',
   create_by         varchar(64)     default ''                 comment '创建者',
   create_time 	    datetime                                   comment '创建时间',
   update_by         varchar(64)     default ''                 comment '更新者',
   update_time       datetime                                   comment '更新时间',
-  primary key (dept_id)
-) engine=innodb auto_increment=200 comment = '部门表';
+  primary key (id)
+) engine=innodb comment = '部门表';
 
-insert into sys_dept values(100,  0,   '0',          '仪表设备公司',   0, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(101,  100, '0,100',      '深圳总公司', 1, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(102,  100, '0,100',      '长沙分公司', 2, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(103,  101, '0,100,101',  '研发部门',   1, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(104,  101, '0,100,101',  '市场部门',   2, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(105,  101, '0,100,101',  '测试部门',   3, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(106,  101, '0,100,101',  '财务部门',   4, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(107,  101, '0,100,101',  '运维部门',   5, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(108,  102, '0,100,102',  '市场部门',   1, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
-insert into sys_dept values(109,  102, '0,100,102',  '财务部门',   2, '管理员', '15888888888', 'contact@example.com', '0', '0', 'admin', sysdate(), '', null);
+insert into sys_dept (id, parent_id, ancestors, dept_name, order_num, create_by, create_time) values
+    (1, 0, '0', '系统管理部', 1, 'admin', sysdate()),
+    (2, 0, '0', '产品运营部', 2, 'admin', sysdate()),
+    (3, 0, '0', '客户服务部', 3, 'admin', sysdate());
 
 
 -- ----------------------------
@@ -45,66 +41,67 @@ insert into sys_dept values(109,  102, '0,100,102',  '财务部门',   2, '管�
 -- ----------------------------
 drop table if exists sys_user;
 create table sys_user (
-  user_id           bigint(20)      not null auto_increment    comment '用户ID',
-  dept_id           bigint(20)      default null               comment '部门ID',
-  user_name         varchar(30)     not null                   comment '用户账号',
-  nick_name         varchar(30)     not null                   comment '用户昵称',
+  id           bigint          not null auto_increment    comment '用户ID',
+  dept_id           bigint not null comment '部门ID',
+  username         varchar(30)     not null                   comment '用户账号',
+  nickname         varchar(30)     not null                   comment '用户昵称',
   user_type         varchar(2)      default '00'               comment '用户类型（00系统用户）',
   email             varchar(50)     default ''                 comment '用户邮箱',
-  phonenumber       varchar(11)     default ''                 comment '手机号码',
-  sex               char(1)         default '0'                comment '用户性别（0男 1女 2未知）',
-  avatar            varchar(100)    default ''                 comment '头像地址',
-  password          varchar(100)    default ''                 comment '密码',
-  status            char(1)         default '0'                comment '账号状态（0正常 1停用）',
+  mobile       varchar(11)     default ''                 comment '手机号码',
+  sex               tinyint not null default 2 comment '性别（0男 1女 2未知）',
+  avatar            varchar(255) default '' comment '头像地址',
+  password          varchar(100) not null comment '密码',
+  status            tinyint not null default 0 comment '账号状态（0启用 1停用）',
   del_flag          char(1)         default '0'                comment '删除标志（0代表存在 2代表删除）',
   login_ip          varchar(128)    default ''                 comment '最后登录IP',
   login_date        datetime                                   comment '最后登录时间',
   pwd_update_date   datetime                                   comment '密码最后更新时间',
   create_by         varchar(64)     default ''                 comment '创建者',
-  create_time       datetime                                   comment '创建时间',
+  create_time       datetime not null default current_timestamp comment '创建时间',
   update_by         varchar(64)     default ''                 comment '更新者',
-  update_time       datetime                                   comment '更新时间',
-  remark            varchar(500)    default null               comment '备注',
+  update_time       datetime not null default current_timestamp comment '更新时间',
+  remark            varchar(200) default null comment '备注',
   session_version   bigint          not null default 0         comment '会话版本（重置密码/改密后递增使旧会话失效）',
   must_change_password tinyint(1)   not null default 0         comment '是否强制改密（0否 1是）',
-  primary key (user_id),
-  unique key uk_sys_user_user_name (user_name)
+  primary key (id),
+  unique key uk_sys_user_username (username),
+  constraint chk_sys_user_sex check (sex in (0,1,2)),
+  constraint chk_sys_user_status check (status in (0,1))
 ) engine=innodb auto_increment=100 comment = '用户信息表';
 
-insert into sys_user values(1,  103, 'admin', '管理员', '00', 'admin@example.com', '15888888888', '1', '', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '0', '127.0.0.1', sysdate(), sysdate(), 'admin', sysdate(), '', null, '管理员', 0, 0);
-insert into sys_user values(2,  105, 'test',   '测试用户', '00', 'test@example.com',  '15666666666', '1', '', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '0', '127.0.0.1', sysdate(), sysdate(), 'admin', sysdate(), '', null, '测试员', 0, 0);
+insert into sys_user values(1,  1, 'admin', '管理员', '00', 'admin@example.com', '15888888888', '1', '', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '0', '127.0.0.1', sysdate(), sysdate(), 'admin', sysdate(), '', sysdate(), '管理员', 0, 0);
+insert into sys_user values(2,  2, 'test',   '测试用户', '00', 'test@example.com',  '15666666666', '1', '', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '0', '127.0.0.1', sysdate(), sysdate(), 'admin', sysdate(), '', sysdate(), '测试员', 0, 0);
 
 
 -- ----------------------------
--- 3、角色信息表（含有效名称/权限字符生成列及唯一约束，逻辑删除后释放唯一性）
+-- 3、角色信息表（角色名称与权限字符全局唯一）
 -- ----------------------------
 drop table if exists sys_role;
 create table sys_role (
-  role_id              bigint(20)      not null auto_increment    comment '角色ID',
+  id              bigint          not null auto_increment    comment '角色ID',
   role_name            varchar(30)     not null                   comment '角色名称',
-  role_key             varchar(100)    not null                   comment '角色权限字符串',
-  role_sort            int(4)          not null                   comment '显示顺序',
-  data_scope           char(1)         default '1'                comment '数据范围（1：全部数据权限 2：自定数据权限 3：本部门数据权限 4：本部门及以下数据权限 5：仅本人数据权限）',
+  role_key             varchar(50) not null comment '角色权限字符串',
+  role_sort            int not null default 0 comment '显示顺序',
+  data_scope           tinyint not null default 1 comment '数据范围（1—5）',
   menu_check_strictly  tinyint(1)      default 1                  comment '菜单树选择项是否关联显示',
   dept_check_strictly  tinyint(1)      default 1                  comment '部门树选择项是否关联显示',
-  status               char(1)         not null                   comment '角色状态（0正常 1停用）',
+  status               tinyint not null default 0 comment '角色状态（0启用 1停用）',
   del_flag             char(1)         default '0'                comment '删除标志（0代表存在 2代表删除）',
   create_by            varchar(64)     default ''                 comment '创建者',
-  create_time          datetime                                   comment '创建时间',
+  create_time          datetime not null default current_timestamp comment '创建时间',
   update_by            varchar(64)     default ''                 comment '更新者',
-  update_time          datetime                                   comment '更新时间',
-  remark               varchar(500)    default null               comment '备注',
-  active_role_name     varchar(30)     generated always as (case when del_flag = '0' then role_name else null end) virtual comment '有效角色名称（唯一约束用）',
-  active_role_key      varchar(100)    generated always as (case when del_flag = '0' then role_key else null end) virtual comment '有效权限字符（唯一约束用）',
-  primary key (role_id),
-  unique key uk_sys_role_active_name (active_role_name),
-  unique key uk_sys_role_active_key (active_role_key)
+  update_time          datetime not null default current_timestamp comment '更新时间',
+  remark               varchar(200) default null comment '备注',
+  primary key (id),
+  unique key uk_sys_role_name (role_name),
+  unique key uk_sys_role_key (role_key),
+  constraint chk_sys_role_sort check (role_sort >= 0),
+  constraint chk_sys_role_scope check (data_scope in (1,2,3,4,5)),
+  constraint chk_sys_role_status check (status in (0,1))
 ) engine=innodb auto_increment=100 comment = '角色信息表';
 
-insert into sys_role (role_id, role_name, role_key, role_sort, data_scope, menu_check_strictly, dept_check_strictly, status, del_flag, create_by, create_time, update_by, update_time, remark)
-values('1', '超级管理员', 'admin',  1, 1, 1, 1, '0', '0', 'admin', sysdate(), '', null, '超级管理员');
-insert into sys_role (role_id, role_name, role_key, role_sort, data_scope, menu_check_strictly, dept_check_strictly, status, del_flag, create_by, create_time, update_by, update_time, remark)
-values('2', '普通角色',   'common', 2, 2, 1, 1, '0', '0', 'admin', sysdate(), '', null, '普通角色');
+insert into sys_role (id, role_name, role_key, role_sort, data_scope, menu_check_strictly, dept_check_strictly, status, del_flag, create_by, create_time, update_by, update_time, remark)
+values('1', '超级管理员', 'admin',  1, 1, 1, 1, '0', '0', 'admin', sysdate(), '', sysdate(), '超级管理员');
 
 
 -- ----------------------------
@@ -113,61 +110,75 @@ values('2', '普通角色',   'common', 2, 2, 1, 1, '0', '0', 'admin', sysdate()
 -- ----------------------------
 drop table if exists sys_menu;
 create table sys_menu (
-  menu_id           bigint(20)      not null auto_increment    comment '菜单ID',
+  id           bigint          not null auto_increment    comment '菜单ID',
   menu_name         varchar(50)     not null                   comment '菜单名称',
-  parent_id         bigint(20)      default 0                  comment '父菜单ID',
-  order_num         int(4)          default 0                  comment '显示顺序',
+  parent_id         bigint not null default 0 comment '父菜单ID',
+  order_num         int not null default 0 comment '显示顺序',
   path              varchar(200)    default ''                 comment '路由地址',
   component         varchar(255)    default null               comment '组件路径',
   query             varchar(255)    default null               comment '路由参数',
   route_name        varchar(50)     default ''                 comment '路由名称',
   is_frame          int(1)          default 1                  comment '是否为外链（0是 1否）',
-  is_cache          int(1)          default 0                  comment '是否缓存（0缓存 1不缓存）',
-  menu_type         char(1)         default ''                 comment '菜单类型（M目录 C菜单 F按钮）',
-  visible           char(1)         default 0                  comment '菜单状态（0显示 1隐藏）',
-  status            char(1)         default 0                  comment '菜单状态（0正常 1停用）',
+  is_cache          tinyint not null default 0 comment '是否缓存（0缓存 1不缓存）',
+  menu_type         char(1) not null default 'C' comment '菜单类型（M目录 C菜单 F按钮）',
+  visible           tinyint not null default 0 comment '菜单状态（0显示 1隐藏）',
+  status            tinyint not null default 0 comment '菜单状态（0启用 1停用）',
   perms             varchar(100)    default null               comment '权限标识',
-  icon              varchar(100)    default '#'                comment '菜单图标',
+  icon              varchar(100)    default null               comment '菜单图标',
   create_by         varchar(64)     default ''                 comment '创建者',
-  create_time       datetime                                   comment '创建时间',
+  create_time       datetime not null default current_timestamp comment '创建时间',
   update_by         varchar(64)     default ''                 comment '更新者',
-  update_time       datetime                                   comment '更新时间',
+  update_time       datetime not null default current_timestamp comment '更新时间',
   remark            varchar(500)    default ''                 comment '备注',
-  primary key (menu_id)
+  primary key (id),
+  unique key uk_sys_menu_sibling_name (parent_id, menu_name),
+  unique key uk_sys_menu_perms ((nullif(perms, ''))),
+  constraint chk_sys_menu_order check (order_num >= 0),
+  constraint chk_sys_menu_type check (menu_type in ('M','C','F')),
+  constraint chk_sys_menu_flags check (is_cache in (0,1) and visible in (0,1) and status in (0,1))
 ) engine=innodb auto_increment=2000 comment = '菜单权限表';
 
 -- 一级菜单
-insert into sys_menu values('1', '系统管理', '0', '1', 'system',           null, '', '', 1, 0, 'M', '0', '0', '', 'system',   'admin', sysdate(), '', null, '系统管理目录');
+insert into sys_menu values('1', '系统管理', '0', '1', '/system', null, '', '', 1, 0, 'M', '0', '0', '', 'system',   'admin', sysdate(), '', sysdate(), '系统管理目录');
 -- 二级菜单
-insert into sys_menu values('100',  '用户管理', '1',   '1', 'user',       'system/user/index',        '', '', 1, 0, 'C', '0', '0', 'system:user:list',        'user',          'admin', sysdate(), '', null, '用户管理菜单');
-insert into sys_menu values('101',  '角色管理', '1',   '2', 'role',       'system/role/index',        '', '', 1, 0, 'C', '0', '0', 'system:role:list',        'peoples',       'admin', sysdate(), '', null, '角色管理菜单');
-insert into sys_menu values('102',  '菜单管理', '1',   '3', 'menu',       'system/menu/index',        '', '', 1, 0, 'C', '0', '0', 'system:menu:list',        'tree-table',    'admin', sysdate(), '', null, '菜单管理菜单');
-insert into sys_menu values('108',  '日志管理', '1',   '9', 'log',        '',                         '', '', 1, 0, 'M', '0', '0', '',                        'log',           'admin', sysdate(), '', null, '日志管理菜单');
+insert into sys_menu values('100',  '用户管理', '1',   '1', '/user',       'system/user/index',        '', '', 1, 0, 'C', '0', '0', 'system:user:list',        'user',          'admin', sysdate(), '', sysdate(), '用户管理菜单');
+insert into sys_menu values('101',  '角色管理', '1',   '2', '/role',       'system/role/index',        '', '', 1, 0, 'C', '0', '0', 'system:role:list',        'peoples',       'admin', sysdate(), '', sysdate(), '角色管理菜单');
+insert into sys_menu values('102',  '菜单管理', '1',   '3', '/menu',       'system/menu/index',        '', '', 1, 0, 'C', '0', '0', 'system:menu:list',        'tree-table',    'admin', sysdate(), '', sysdate(), '菜单管理菜单');
+insert into sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time, remark)
+values ('部门管理', 1, 4, '/dept', 'system/dept/index', 'C', 'system:dept:list', 'tree', 'admin', sysdate(), '按权限授权，可分配给其他角色');
+-- 部门管理按钮（父级为上方自动编号的部门菜单）
+insert into sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time, remark)
+select '部门新增', menu_id, 1, '', '', 'F', 'system:dept:add', '#', 'admin', sysdate(), ''
+from sys_menu where perms = 'system:dept:list' and menu_type = 'C';
+insert into sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, icon, create_by, create_time, remark)
+select '部门编辑', menu_id, 2, '', '', 'F', 'system:dept:edit', '#', 'admin', sysdate(), ''
+from sys_menu where perms = 'system:dept:list' and menu_type = 'C';
+insert into sys_menu values('108',  '日志管理', '1',   '9', '/log', null,                         '', '', 1, 0, 'M', '0', '0', '',                        'log',           'admin', sysdate(), '', sysdate(), '日志管理菜单');
 -- 三级菜单
-insert into sys_menu values('500',  '操作日志', '108', '1', 'operlog',    'monitor/operlog/index',    '', '', 1, 0, 'C', '0', '0', 'monitor:operlog:list',    'form',          'admin', sysdate(), '', null, '操作日志菜单');
-insert into sys_menu values('501',  '登录日志', '108', '2', 'logininfor', 'monitor/logininfor/index', '', '', 1, 0, 'C', '0', '0', 'monitor:logininfor:list', 'logininfor',    'admin', sysdate(), '', null, '登录日志菜单');
+insert into sys_menu values('500',  '操作日志', '108', '1', '/operlog',    'monitor/operlog/index',    '', '', 1, 0, 'C', '0', '0', 'monitor:operlog:list',    'form',          'admin', sysdate(), '', sysdate(), '操作日志菜单');
+insert into sys_menu values('501',  '登录日志', '108', '2', '/logininfor', 'monitor/logininfor/index', '', '', 1, 0, 'C', '0', '0', 'monitor:logininfor:list', 'logininfor',    'admin', sysdate(), '', sysdate(), '登录日志菜单');
 -- 用户管理按钮
-insert into sys_menu values('1000', '用户查询', '100', '1',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:query',          '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1001', '用户新增', '100', '2',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:add',            '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1002', '用户修改', '100', '3',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:edit',           '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1003', '用户删除', '100', '4',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:remove',         '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1004', '用户导出', '100', '5',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:export',         '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1005', '用户导入', '100', '6',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:import',         '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1006', '重置密码', '100', '7',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:resetPwd',       '#', 'admin', sysdate(), '', null, '');
+insert into sys_menu values('1000', '用户查询', '100', '1',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:query',          '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1001', '用户新增', '100', '2',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:add',            '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1002', '用户修改', '100', '3',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:edit',           '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1003', '用户删除', '100', '4',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:remove',         '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1004', '用户导出', '100', '5',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:export',         '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1005', '用户导入', '100', '6',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:import',         '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1006', '重置密码', '100', '7',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:user:resetPwd',       '#', 'admin', sysdate(), '', sysdate(), '');
 -- 角色管理按钮
-insert into sys_menu values('1007', '角色查询', '101', '1',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:query',          '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1008', '角色新增', '101', '2',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:add',            '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1009', '角色修改', '101', '3',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:edit',           '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1010', '角色删除', '101', '4',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:remove',         '#', 'admin', sysdate(), '', null, '');
+insert into sys_menu values('1007', '角色查询', '101', '1',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:query',          '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1008', '角色新增', '101', '2',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:add',            '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1009', '角色修改', '101', '3',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:edit',           '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1010', '角色删除', '101', '4',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:role:remove',         '#', 'admin', sysdate(), '', sysdate(), '');
 -- 菜单管理按钮
-insert into sys_menu values('1012', '菜单查询', '102', '1',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:query',          '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1013', '菜单新增', '102', '2',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:add',            '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1014', '菜单修改', '102', '3',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:edit',           '#', 'admin', sysdate(), '', null, '');
-insert into sys_menu values('1015', '菜单删除', '102', '4',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:remove',         '#', 'admin', sysdate(), '', null, '');
+insert into sys_menu values('1012', '菜单查询', '102', '1',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:query',          '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1013', '菜单新增', '102', '2',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:add',            '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1014', '菜单修改', '102', '3',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:edit',           '#', 'admin', sysdate(), '', sysdate(), '');
+insert into sys_menu values('1015', '菜单删除', '102', '4',  '', '', '', '', 1, 0, 'F', '0', '0', 'system:menu:remove',         '#', 'admin', sysdate(), '', sysdate(), '');
 -- 操作日志按钮（仅查询与导出）
-insert into sys_menu values('1039', '操作查询', '500', '1', '#', '', '', '', 1, 0, 'F', '0', '0', 'monitor:operlog:query',      '#', 'admin', sysdate(), '', null, '');
+insert into sys_menu values('1039', '操作查询', '500', '1', '', '', '', '', 1, 0, 'F', '0', '0', 'monitor:operlog:query',      '#', 'admin', sysdate(), '', sysdate(), '');
 -- 登录日志按钮（仅查询与导出）
-insert into sys_menu values('1042', '登录查询', '501', '1', '#', '', '', '', 1, 0, 'F', '0', '0', 'monitor:logininfor:query',   '#', 'admin', sysdate(), '', null, '');
+insert into sys_menu values('1042', '登录查询', '501', '1', '', '', '', '', 1, 0, 'F', '0', '0', 'monitor:logininfor:query',   '#', 'admin', sysdate(), '', sysdate(), '');
 
 
 -- ----------------------------
@@ -175,13 +186,18 @@ insert into sys_menu values('1042', '登录查询', '501', '1', '#', '', '', '',
 -- ----------------------------
 drop table if exists sys_user_role;
 create table sys_user_role (
+  id               bigint not null auto_increment,
   user_id   bigint(20) not null comment '用户ID',
   role_id   bigint(20) not null comment '角色ID',
-  primary key(user_id, role_id)
+  create_by        varchar(64) not null default '',
+  create_time      datetime not null default current_timestamp,
+  update_by        varchar(64) not null default '',
+  update_time      datetime not null default current_timestamp,
+  primary key (id),
+  unique key uk_sys_user_role (user_id, role_id)
 ) engine=innodb comment = '用户和角色关联表';
 
-insert into sys_user_role values ('1', '1');
-insert into sys_user_role values ('2', '2');
+insert into sys_user_role (user_id, role_id) values ('1', '1');
 
 
 -- ----------------------------
@@ -189,49 +205,32 @@ insert into sys_user_role values ('2', '2');
 -- ----------------------------
 drop table if exists sys_role_menu;
 create table sys_role_menu (
+  id               bigint not null auto_increment,
   role_id   bigint(20) not null comment '角色ID',
   menu_id   bigint(20) not null comment '菜单ID',
-  primary key(role_id, menu_id)
+  create_by        varchar(64) not null default '',
+  create_time      datetime not null default current_timestamp,
+  update_by        varchar(64) not null default '',
+  update_time      datetime not null default current_timestamp,
+  primary key (id),
+  unique key uk_sys_role_menu (role_id, menu_id)
 ) engine=innodb comment = '角色和菜单关联表';
-
-insert into sys_role_menu values ('2', '1');
-insert into sys_role_menu values ('2', '100');
-insert into sys_role_menu values ('2', '101');
-insert into sys_role_menu values ('2', '102');
-insert into sys_role_menu values ('2', '108');
-insert into sys_role_menu values ('2', '500');
-insert into sys_role_menu values ('2', '501');
-insert into sys_role_menu values ('2', '1000');
-insert into sys_role_menu values ('2', '1001');
-insert into sys_role_menu values ('2', '1002');
-insert into sys_role_menu values ('2', '1003');
-insert into sys_role_menu values ('2', '1004');
-insert into sys_role_menu values ('2', '1005');
-insert into sys_role_menu values ('2', '1006');
-insert into sys_role_menu values ('2', '1007');
-insert into sys_role_menu values ('2', '1008');
-insert into sys_role_menu values ('2', '1009');
-insert into sys_role_menu values ('2', '1010');
-insert into sys_role_menu values ('2', '1012');
-insert into sys_role_menu values ('2', '1013');
-insert into sys_role_menu values ('2', '1014');
-insert into sys_role_menu values ('2', '1015');
-insert into sys_role_menu values ('2', '1039');
-insert into sys_role_menu values ('2', '1042');
 
 -- ----------------------------
 -- 7、角色和部门关联表  角色1-N部门
 -- ----------------------------
 drop table if exists sys_role_dept;
 create table sys_role_dept (
+  id               bigint not null auto_increment,
   role_id   bigint(20) not null comment '角色ID',
   dept_id   bigint(20) not null comment '部门ID',
-  primary key(role_id, dept_id)
+  create_by        varchar(64) not null default '',
+  create_time      datetime not null default current_timestamp,
+  update_by        varchar(64) not null default '',
+  update_time      datetime not null default current_timestamp,
+  primary key (id),
+  unique key uk_sys_role_dept (role_id, dept_id)
 ) engine=innodb comment = '角色和部门关联表';
-
-insert into sys_role_dept values ('2', '100');
-insert into sys_role_dept values ('2', '101');
-insert into sys_role_dept values ('2', '105');
 
 
 -- ----------------------------
@@ -239,7 +238,7 @@ insert into sys_role_dept values ('2', '105');
 -- ----------------------------
 drop table if exists sys_oper_log;
 create table sys_oper_log (
-  oper_id           bigint(20)      not null auto_increment    comment '日志主键',
+  id           bigint          not null auto_increment    comment '日志主键',
   title             varchar(50)     default ''                 comment '模块标题',
   business_type     int(2)          default 0                  comment '业务类型（0其它 1新增 2修改 3删除）',
   method            varchar(200)    default ''                 comment '方法名称',
@@ -256,7 +255,11 @@ create table sys_oper_log (
   error_msg         varchar(2000)   default ''                 comment '错误消息',
   oper_time         datetime                                   comment '操作时间',
   cost_time         bigint(20)      default 0                  comment '消耗时间',
-  primary key (oper_id),
+  create_by        varchar(64) not null default '',
+  create_time      datetime not null default current_timestamp,
+  update_by        varchar(64) not null default '',
+  update_time      datetime not null default current_timestamp,
+  primary key (id),
   key idx_sys_oper_log_bt (business_type),
   key idx_sys_oper_log_s  (status),
   key idx_sys_oper_log_ot (oper_time)
@@ -269,16 +272,16 @@ create table sys_oper_log (
 drop table if exists sys_dict_type;
 create table sys_dict_type
 (
-  dict_id          bigint(20)      not null auto_increment    comment '字典主键',
+  id          bigint          not null auto_increment    comment '字典主键',
   dict_name        varchar(100)    default ''                 comment '字典名称',
   dict_type        varchar(100)    default ''                 comment '字典类型',
-  status           char(1)         default '0'                comment '状态（0正常 1停用）',
+  status           tinyint         default 0                comment '状态（0正常 1停用）',
   create_by        varchar(64)     default ''                 comment '创建者',
   create_time      datetime                                   comment '创建时间',
   update_by        varchar(64)     default ''                 comment '更新者',
   update_time      datetime                                   comment '更新时间',
   remark           varchar(500)    default null               comment '备注',
-  primary key (dict_id),
+  primary key (id),
   unique (dict_type)
 ) engine=innodb auto_increment=100 comment = '字典类型表';
 
@@ -296,7 +299,7 @@ insert into sys_dict_type values(10, '系统状态', 'sys_common_status',   '0',
 drop table if exists sys_dict_data;
 create table sys_dict_data
 (
-  dict_code        bigint(20)      not null auto_increment    comment '字典编码',
+  id        bigint          not null auto_increment    comment '字典编码',
   dict_sort        int(4)          default 0                  comment '字典排序',
   dict_label       varchar(100)    default ''                 comment '字典标签',
   dict_value       varchar(100)    default ''                 comment '字典键值',
@@ -304,13 +307,13 @@ create table sys_dict_data
   css_class        varchar(100)    default null               comment '样式属性（其他样式扩展）',
   list_class       varchar(100)    default null               comment '表格回显样式',
   is_default       char(1)         default 'N'                comment '是否默认（Y是 N否）',
-  status           char(1)         default '0'                comment '状态（0正常 1停用）',
+  status           tinyint         default 0                comment '状态（0正常 1停用）',
   create_by        varchar(64)     default ''                 comment '创建者',
   create_time      datetime                                   comment '创建时间',
   update_by        varchar(64)     default ''                 comment '更新者',
   update_time      datetime                                   comment '更新时间',
   remark           varchar(500)    default null               comment '备注',
-  primary key (dict_code),
+  primary key (id),
   unique key uk_dict_type_value (dict_type, dict_value)
 ) engine=innodb auto_increment=100 comment = '字典数据表';
 
@@ -339,7 +342,7 @@ insert into sys_dict_data values(29, 2,  '失败',     '1',       'sys_common_st
 -- ----------------------------
 drop table if exists sys_config;
 create table sys_config (
-  config_id         int(5)          not null auto_increment    comment '参数主键',
+  id                bigint          not null auto_increment    comment '参数主键',
   config_name       varchar(100)    default ''                 comment '参数名称',
   config_key        varchar(100)    default ''                 comment '参数键名',
   config_value      varchar(500)    default ''                 comment '参数键值',
@@ -349,10 +352,9 @@ create table sys_config (
   update_by         varchar(64)     default ''                 comment '更新者',
   update_time       datetime                                   comment '更新时间',
   remark            varchar(500)    default null               comment '备注',
-  primary key (config_id)
+  primary key (id)
 ) engine=innodb auto_increment=100 comment = '参数配置表';
 
-insert into sys_config values(2, '用户管理-账号初始密码',         'sys.user.initPassword',            '123456',        'Y', 'admin', sysdate(), '', null, '初始化密码 123456' );
 insert into sys_config values(4, '账号自助-验证码开关',           'sys.account.captchaEnabled',       'true',          'Y', 'admin', sysdate(), '', null, '是否开启验证码功能（true开启，false关闭）');
 insert into sys_config values(6, '用户登录-黑名单列表',           'sys.login.blackIPList',            '',              'Y', 'admin', sysdate(), '', null, '设置登录IP黑名单限制，多个匹配项以;分隔，支持匹配（*通配、网段）');
 
@@ -362,16 +364,20 @@ insert into sys_config values(6, '用户登录-黑名单列表',           'sys.
 -- ----------------------------
 drop table if exists sys_logininfor;
 create table sys_logininfor (
-  info_id        bigint(20)     not null auto_increment   comment '访问ID',
+  id        bigint(20)     not null auto_increment   comment '访问ID',
   user_name      varchar(50)    default ''                comment '用户账号',
   ipaddr         varchar(128)   default ''                comment '登录IP地址',
   login_location varchar(255)   default ''                comment '登录地点',
   browser        varchar(50)    default ''                comment '浏览器类型',
   os             varchar(50)    default ''                comment '操作系统',
-  status         char(1)        default '0'               comment '登录状态（0成功 1失败）',
+  status         tinyint        default 0               comment '登录状态（0成功 1失败）',
   msg            varchar(255)   default ''                comment '提示消息',
   login_time     datetime                                 comment '访问时间',
-  primary key (info_id),
+  create_by        varchar(64) not null default '',
+  create_time      datetime not null default current_timestamp,
+  update_by        varchar(64) not null default '',
+  update_time      datetime not null default current_timestamp,
+  primary key (id),
   key idx_sys_logininfor_s  (status),
   key idx_sys_logininfor_lt (login_time)
 ) engine=innodb auto_increment=100 comment = '系统访问记录';
@@ -386,7 +392,7 @@ create table sys_logininfor (
 -- ----------------------------
 drop table if exists portal_catalog_revision;
 create table portal_catalog_revision (
-    id bigint not null primary key,
+    id bigint not null auto_increment primary key,
     revision bigint not null default 0,
     create_by varchar(64) not null default '',
     create_time datetime(6) not null default current_timestamp(6),
@@ -423,21 +429,23 @@ drop table if exists portal_category;
 create table portal_category (
     id bigint not null auto_increment primary key,
     parent_id bigint not null default 0,
-    name varchar(50) not null,
-    node_type char(1) not null,
+    category_name varchar(50) not null,
+    node_type char(1) not null default 'C',
     order_num int not null default 0,
     icon varchar(100),
-    cover_asset_id bigint,
+    cover_image varchar(255),
     status tinyint not null default 0,
     remark varchar(200),
     del_flag char(1) not null default '0',
-    active_name varchar(50) generated always as (case when del_flag = '0' then name else null end) virtual,
+    active_name varchar(50) generated always as (case when del_flag = '0' then category_name else null end) virtual,
     create_by varchar(64) not null default '',
     create_time datetime(6) not null default current_timestamp(6),
     update_by varchar(64) not null default '',
     update_time datetime(6) not null default current_timestamp(6),
     unique key uk_portal_category_active_name (parent_id, active_name),
     key ix_portal_category_order (parent_id, del_flag, order_num, create_time, id),
+    key ix_portal_category_cover (cover_image),
+    constraint chk_portal_category_order check (order_num >= 0),
     constraint chk_portal_category_type check (node_type in ('M','C')),
     constraint chk_portal_category_status check (status in (0,1))
 ) engine=innodb default charset=utf8mb4;
@@ -451,7 +459,7 @@ create table portal_product (
     category_id bigint not null,
     name varchar(100) not null,
     sub_title varchar(200),
-    main_asset_id bigint not null,
+    product_image varchar(255) not null,
     sort_num int not null default 0,
     status tinyint not null default 0,
     published_at datetime(6),
@@ -466,6 +474,8 @@ create table portal_product (
     key ix_portal_product_category (category_id, del_flag, status),
     key ix_portal_product_public_order (status, del_flag, sort_num, published_at, id),
     key ix_portal_product_created (del_flag, create_time, id),
+    key ix_portal_product_image (product_image),
+    constraint chk_portal_product_sort check (sort_num >= 0),
     constraint chk_portal_product_status check (status in (0,1,2))
 ) engine=innodb default charset=utf8mb4;
 
@@ -510,28 +520,25 @@ drop table if exists portal_message;
 create table portal_message (
     id bigint not null auto_increment primary key,
     guest_name varchar(20) not null,
-    phone_ciphertext varchar(160) not null,
+    mobile varchar(160) not null comment '加密联系电话，原始输入最多20字符',
     phone_lookup char(64) character set ascii not null,
     masked_phone varchar(24) not null,
     company varchar(50),
     product_id bigint,
     product_name varchar(100),
-    source_type varchar(16) not null,
+    source_page varchar(200) not null default '/contact',
     submit_ip varchar(50) not null,
     content varchar(500) not null,
-    privacy_version varchar(50) not null,
-    dept_id bigint not null,
     status tinyint not null default 0,
     handle_remark varchar(200),
-    handle_by bigint,
+    handle_by varchar(30),
     handle_time datetime(6),
-    version bigint not null default 1,
     del_flag char(1) not null default '0',
     create_by varchar(64) not null default '',
     create_time datetime(6) not null default current_timestamp(6),
     update_by varchar(64) not null default '',
     update_time datetime(6) not null default current_timestamp(6),
-    key ix_portal_message_scope (dept_id, del_flag, status, create_time, id),
+    key ix_portal_message_status (del_flag, status, create_time, id),
     key ix_portal_message_phone (phone_lookup, create_time),
     key ix_portal_message_order (del_flag, create_time, id),
     constraint chk_portal_message_status check (status in (0,1,2))
@@ -548,11 +555,11 @@ VALUES ('产品管理', 0, 20, '/catalog', 'M', 'migration', NOW());
 SET @catalog_menu = LAST_INSERT_ID();
 
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, create_by, create_time)
-VALUES ('产品分类', @catalog_menu, 1, 'categories', 'catalog/categories/index', 'C', 'catalog:category:list', 'migration', NOW());
+VALUES ('产品分类', @catalog_menu, 1, '/categories', 'catalog/categories/index', 'C', 'catalog:category:list', 'migration', NOW());
 SET @category_menu = LAST_INSERT_ID();
 
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, create_by, create_time)
-VALUES ('产品列表', @catalog_menu, 2, 'products', 'catalog/products/index', 'C', 'catalog:product:list', 'migration', NOW());
+VALUES ('产品列表', @catalog_menu, 2, '/products', 'catalog/products/index', 'C', 'catalog:product:list', 'migration', NOW());
 SET @product_menu = LAST_INSERT_ID();
 
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, menu_type, create_by, create_time)
@@ -560,7 +567,7 @@ VALUES ('访客管理', 0, 21, '/visitor', 'M', 'migration', NOW());
 SET @visitor_menu = LAST_INSERT_ID();
 
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, menu_type, perms, create_by, create_time)
-VALUES ('访客留言', @visitor_menu, 1, 'messages', 'visitor/messages/index', 'C', 'visitor:message:list', 'migration', NOW());
+VALUES ('访客留言', @visitor_menu, 1, '/messages', 'visitor/messages/index', 'C', 'visitor:message:list', 'migration', NOW());
 SET @message_menu = LAST_INSERT_ID();
 
 INSERT INTO sys_menu (menu_name, parent_id, order_num, menu_type, perms, create_by, create_time) VALUES
@@ -587,16 +594,19 @@ INSERT INTO sys_role (role_name, role_key, role_sort, data_scope, status, create
     ('门户客服', 'portal:support', 22, '3', '0', 'migration', NOW()),
     ('门户只读', 'portal:viewer', 23, '3', '0', 'migration', NOW());
 
+INSERT INTO sys_user_role (user_id, role_id)
+SELECT 2, id FROM sys_role WHERE role_key = 'portal:operator';
+
 INSERT INTO sys_role_menu (role_id, menu_id)
-SELECT r.role_id, m.menu_id
+SELECT r.id, m.id
 FROM sys_role r CROSS JOIN sys_menu m
-WHERE (r.role_key = 'portal:operator' AND (m.menu_id IN (@catalog_menu, @category_menu, @product_menu)
+WHERE (r.role_key = 'portal:operator' AND (m.id IN (@catalog_menu, @category_menu, @product_menu)
          OR m.parent_id IN (@category_menu, @product_menu)))
-   OR (r.role_key = 'portal:editor' AND (m.menu_id IN (@catalog_menu, @category_menu, @product_menu)
+   OR (r.role_key = 'portal:editor' AND (m.id IN (@catalog_menu, @category_menu, @product_menu)
          OR m.perms IN ('catalog:category:query', 'catalog:product:query', 'catalog:product:edit')))
-   OR (r.role_key = 'portal:support' AND (m.menu_id IN (@visitor_menu, @message_menu)
+   OR (r.role_key = 'portal:support' AND (m.id IN (@visitor_menu, @message_menu)
          OR m.perms IN ('visitor:message:query', 'visitor:message:handle')))
-   OR (r.role_key = 'portal:viewer' AND (m.menu_id IN (@catalog_menu, @category_menu, @product_menu, @visitor_menu, @message_menu)
+   OR (r.role_key = 'portal:viewer' AND (m.id IN (@catalog_menu, @category_menu, @product_menu, @visitor_menu, @message_menu)
          OR m.perms IN ('catalog:category:query', 'catalog:product:query', 'visitor:message:query')));
 
 INSERT INTO sys_dict_type (dict_name, dict_type, create_by, create_time) VALUES

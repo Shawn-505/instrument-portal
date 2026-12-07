@@ -59,6 +59,8 @@ public interface ISysDeptService
      */
     public SysDept selectDeptById(Long deptId);
 
+    SysDept lockDept(Long deptId);
+
     /**
      * 校验部门是否有数据权限
      * 
